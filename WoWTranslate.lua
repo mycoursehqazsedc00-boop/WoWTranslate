@@ -3422,19 +3422,21 @@ end
 -- Track if hook is installed (for diagnostics)
 local outgoingHookInstalled = false
 
--- Install the outgoing message hook
+-- Install the outgoing message hook (idempotent: never re-wrap if already in the
+-- SendChatMessage chain, otherwise wrapping another addon's hook such as BigWigs
+-- RaidIcon that already wraps us creates an infinite recursion / stack overflow).
 local function InstallOutgoingHook()
-    if SendChatMessage ~= HookedSendChatMessage then
-        DebugLog("Installing outgoing SendChatMessage hook")
-        originalSendChatMessage = SendChatMessage
-        SendChatMessage = HookedSendChatMessage
-        outgoingHookInstalled = true
-    end
+    if outgoingHookInstalled then return end
+    DebugLog("Installing outgoing SendChatMessage hook")
+    originalSendChatMessage = SendChatMessage
+    SendChatMessage = HookedSendChatMessage
+    outgoingHookInstalled = true
 end
 
--- Remove the outgoing message hook
+-- Remove the outgoing message hook (only unhook if nobody wrapped on top of us;
+-- otherwise stay in the chain as a pass-through via WoWTranslateDB.outgoingEnabled).
 local function RemoveOutgoingHook()
-    if SendChatMessage == HookedSendChatMessage then
+    if outgoingHookInstalled and SendChatMessage == HookedSendChatMessage then
         DebugLog("Removing outgoing SendChatMessage hook")
         SendChatMessage = originalSendChatMessage
         outgoingHookInstalled = false
@@ -3443,7 +3445,7 @@ end
 
 -- Check if hook is active (for diagnostics)
 local function IsOutgoingHookActive()
-    return outgoingHookInstalled and SendChatMessage == HookedSendChatMessage
+    return outgoingHookInstalled
 end
 
 -- ============================================================================
