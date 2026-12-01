@@ -44,13 +44,15 @@ local function LoadTempConfig()
     WoWTranslate_TempConfig = {}
     if not WoWTranslateDB then return end
     for k, v in pairs(WoWTranslateDB) do
-        if type(v) == "table" then
-            WoWTranslate_TempConfig[k] = {}
-            for k2, v2 in pairs(v) do
-                WoWTranslate_TempConfig[k][k2] = v2
+        if k ~= "customChannels" then
+            if type(v) == "table" then
+                WoWTranslate_TempConfig[k] = {}
+                for k2, v2 in pairs(v) do
+                    WoWTranslate_TempConfig[k][k2] = v2
+                end
+            else
+                WoWTranslate_TempConfig[k] = v
             end
-        else
-            WoWTranslate_TempConfig[k] = v
         end
     end
 end
@@ -58,15 +60,17 @@ end
 local function SaveTempConfig()
     if not WoWTranslate_TempConfig then return end
     for k, v in pairs(WoWTranslate_TempConfig) do
-        if type(v) == "table" then
-            if not WoWTranslateDB[k] then
-                WoWTranslateDB[k] = {}
+        if k ~= "customChannels" then
+            if type(v) == "table" then
+                if not WoWTranslateDB[k] then
+                    WoWTranslateDB[k] = {}
+                end
+                for k2, v2 in pairs(v) do
+                    WoWTranslateDB[k][k2] = v2
+                end
+            else
+                WoWTranslateDB[k] = v
             end
-            for k2, v2 in pairs(v) do
-                WoWTranslateDB[k][k2] = v2
-            end
-        else
-            WoWTranslateDB[k] = v
         end
     end
 end
@@ -508,6 +512,17 @@ clearBtn:SetScript("OnClick", function()
     end
 end)
 
+local chanRulesBtn = CreateFrame("Button", nil, configFrame, "UIPanelButtonTemplate")
+chanRulesBtn:SetPoint("LEFT", clearBtn, "RIGHT", 12, 0)
+chanRulesBtn:SetWidth(150)
+chanRulesBtn:SetHeight(26)
+chanRulesBtn:SetText("Per-Channel Rules...")
+chanRulesBtn:SetScript("OnClick", function()
+    if WoWTranslate_ShowChannelRules then
+        WoWTranslate_ShowChannelRules()
+    end
+end)
+
 local saveBtn = CreateFrame("Button", nil, configFrame, "UIPanelButtonTemplate")
 saveBtn:SetPoint("BOTTOMRIGHT", configFrame, "BOTTOMRIGHT", -25, 12)
 saveBtn:SetWidth(80)
@@ -617,4 +632,275 @@ function WoWTranslate_ToggleConfig()
     else
         WoWTranslate_ShowConfig()
     end
+end
+
+-- ============================================================================
+-- PER-CHANNEL INCOMING / OUTGOING RULES POPUP
+-- ============================================================================
+local chanFrame = CreateFrame("Frame", "WoWTranslateChannelsFrame", UIParent)
+chanFrame:Hide()
+chanFrame:SetWidth(440)
+chanFrame:SetHeight(390)
+chanFrame:SetPoint("CENTER", 40, 0)
+chanFrame:SetMovable(true)
+chanFrame:EnableMouse(true)
+chanFrame:SetClampedToScreen(true)
+chanFrame:SetFrameStrata("DIALOG")
+chanFrame:SetBackdrop({
+    bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
+    edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
+    tile = true,
+    tileSize = 32,
+    edgeSize = 32,
+    insets = { left = 11, right = 12, top = 12, bottom = 11 }
+})
+chanFrame:SetBackdropColor(0, 0, 0, 1)
+chanFrame:SetScript("OnMouseDown", function() this:StartMoving() end)
+chanFrame:SetScript("OnMouseUp", function() this:StopMovingOrSizing() end)
+tinsert(UISpecialFrames, "WoWTranslateChannelsFrame")
+
+local chanTitle = chanFrame:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
+chanTitle:SetPoint("TOP", chanFrame, "TOP", 0, -18)
+chanTitle:SetText("Per-Channel Incoming / Outgoing Rules")
+
+local chanSub = chanFrame:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+chanSub:SetPoint("TOP", chanTitle, "BOTTOM", 0, -4)
+chanSub:SetText("Overrides global World/Local / English for specific channels")
+chanSub:SetTextColor(0.75, 0.75, 0.75)
+
+local chanCloseBtn = CreateFrame("Button", nil, chanFrame, "UIPanelCloseButton")
+chanCloseBtn:SetPoint("TOPRIGHT", chanFrame, "TOPRIGHT", -5, -5)
+chanCloseBtn:SetScript("OnClick", function() chanFrame:Hide() end)
+
+-- Column headers
+local colName = chanFrame:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+colName:SetPoint("TOPLEFT", chanFrame, "TOPLEFT", 24, -58)
+colName:SetText("Channel")
+
+local colIn = chanFrame:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+colIn:SetPoint("TOPLEFT", chanFrame, "TOPLEFT", 225, -58)
+colIn:SetText("In")
+
+local colOut = chanFrame:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+colOut:SetPoint("TOPLEFT", chanFrame, "TOPLEFT", 272, -58)
+colOut:SetText("Out")
+
+local colMode = chanFrame:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+colMode:SetPoint("TOPLEFT", chanFrame, "TOPLEFT", 322, -58)
+colMode:SetText("Rule")
+
+-- ScrollFrame for channel rows
+local chanScroll = CreateFrame("ScrollFrame", "WoWTranslateChannelsScroll", chanFrame, "UIPanelScrollFrameTemplate")
+chanScroll:SetPoint("TOPLEFT", chanFrame, "TOPLEFT", 18, -76)
+chanScroll:SetPoint("BOTTOMRIGHT", chanFrame, "BOTTOMRIGHT", -38, 66)
+
+local chanScrollChild = CreateFrame("Frame", nil, chanScroll)
+chanScrollChild:SetWidth(380)
+chanScrollChild:SetHeight(1)
+chanScroll:SetScrollChild(chanScrollChild)
+
+local chanRowPool = {}
+local ROW_HEIGHT = 26
+
+local function AcquireChannelRow(index)
+    if chanRowPool[index] then
+        return chanRowPool[index]
+    end
+    local row = CreateFrame("Frame", nil, chanScrollChild)
+    row:SetWidth(380)
+    row:SetHeight(ROW_HEIGHT)
+
+    row.label = row:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    row.label:SetPoint("LEFT", row, "LEFT", 6, 0)
+    row.label:SetWidth(195)
+    row.label:SetJustifyH("LEFT")
+
+    row.inCB = CreateFrame("CheckButton", nil, row, "UICheckButtonTemplate")
+    row.inCB:SetWidth(22)
+    row.inCB:SetHeight(22)
+    row.inCB:SetPoint("LEFT", row, "LEFT", 204, 0)
+    row.inCB:SetScript("OnClick", function()
+        local r = this:GetParent()
+        if not r._chanName then return end
+        local checked = (this:GetChecked() and true) or false
+        if WoWTranslate_SetCustomChannel then
+            WoWTranslate_SetCustomChannel(r._chanName, checked, nil)
+        end
+        WoWTranslate_RefreshChannelRules()
+    end)
+
+    row.outCB = CreateFrame("CheckButton", nil, row, "UICheckButtonTemplate")
+    row.outCB:SetWidth(22)
+    row.outCB:SetHeight(22)
+    row.outCB:SetPoint("LEFT", row, "LEFT", 252, 0)
+    row.outCB:SetScript("OnClick", function()
+        local r = this:GetParent()
+        if not r._chanName then return end
+        local checked = (this:GetChecked() and true) or false
+        if WoWTranslate_SetCustomChannel then
+            WoWTranslate_SetCustomChannel(r._chanName, nil, checked)
+        end
+        WoWTranslate_RefreshChannelRules()
+    end)
+
+    row.defaultLbl = row:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+    row.defaultLbl:SetPoint("LEFT", row, "LEFT", 302, 0)
+    row.defaultLbl:SetText("Default")
+
+    row.resetBtn = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
+    row.resetBtn:SetWidth(60)
+    row.resetBtn:SetHeight(20)
+    row.resetBtn:SetPoint("LEFT", row, "LEFT", 298, 0)
+    row.resetBtn:SetText("Reset")
+    row.resetBtn:SetScript("OnClick", function()
+        local r = this:GetParent()
+        if r._ruleKey and WoWTranslate_RemoveCustomChannel then
+            WoWTranslate_RemoveCustomChannel(r._ruleKey)
+        elseif r._chanName and WoWTranslate_RemoveCustomChannel then
+            WoWTranslate_RemoveCustomChannel(r._chanName)
+        end
+        WoWTranslate_RefreshChannelRules()
+    end)
+
+    chanRowPool[index] = row
+    return row
+end
+
+function WoWTranslate_RefreshChannelRules()
+    for i = 1, table.getn(chanRowPool) do
+        chanRowPool[i]:Hide()
+    end
+
+    local entries = {}
+    local seenKeys = {}
+
+    -- 1. Currently joined custom channels
+    local joined = WoWTranslate_GetJoinedChannels and WoWTranslate_GetJoinedChannels() or {}
+    for i = 1, table.getn(joined) do
+        local ch = joined[i]
+        local key = string.lower(ch.name)
+        seenKeys[key] = true
+        table.insert(entries, {
+            id = ch.id,
+            name = ch.name,
+            key = key,
+            joined = true,
+        })
+    end
+
+    -- 2. Saved custom rules for channels not currently joined
+    if WoWTranslateDB and type(WoWTranslateDB.customChannels) == "table" then
+        local extraKeys = {}
+        for k in pairs(WoWTranslateDB.customChannels) do
+            if not seenKeys[k] then
+                table.insert(extraKeys, k)
+            end
+        end
+        table.sort(extraKeys)
+        for i = 1, table.getn(extraKeys) do
+            local k = extraKeys[i]
+            local rule = WoWTranslateDB.customChannels[k]
+            table.insert(entries, {
+                id = nil,
+                name = (rule and rule.displayName) or k,
+                key = k,
+                joined = false,
+            })
+        end
+    end
+
+    local count = table.getn(entries)
+    for i = 1, count do
+        local entry = entries[i]
+        local row = AcquireChannelRow(i)
+        row:ClearAllPoints()
+        row:SetPoint("TOPLEFT", chanScrollChild, "TOPLEFT", 0, -((i - 1) * ROW_HEIGHT))
+        row._chanName = entry.name
+
+        local rule, matchedKey = nil, nil
+        if WoWTranslate_GetCustomChannel then
+            rule, matchedKey = WoWTranslate_GetCustomChannel(entry.name)
+        end
+        row._ruleKey = matchedKey
+
+        local defIn, defOut = true, true
+        if WoWTranslate_GetChannelDefaults then
+            defIn, defOut = WoWTranslate_GetChannelDefaults(entry.name)
+        end
+
+        local inVal = (rule and rule.incoming ~= nil) and rule.incoming or defIn
+        local outVal = (rule and rule.outgoing ~= nil) and rule.outgoing or defOut
+
+        if entry.joined then
+            row.label:SetText("|cFFFFFFFF#" .. entry.id .. ". " .. entry.name .. "|r")
+        else
+            row.label:SetText("|cFFAAAAAA" .. entry.name .. " (not joined)|r")
+        end
+        row.inCB:SetChecked(inVal)
+        row.outCB:SetChecked(outVal)
+
+        if rule then
+            row.defaultLbl:Hide()
+            row.resetBtn:Show()
+        else
+            row.resetBtn:Hide()
+            row.defaultLbl:Show()
+        end
+        row:Show()
+    end
+
+    chanScrollChild:SetHeight(math.max(1, count * ROW_HEIGHT))
+    if chanScroll.UpdateScrollChildRect then
+        chanScroll:UpdateScrollChildRect()
+    end
+end
+
+-- Manual channel add bar
+local addLabel = chanFrame:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+addLabel:SetPoint("BOTTOMLEFT", chanFrame, "BOTTOMLEFT", 22, 42)
+addLabel:SetText("Add channel by name:")
+
+local addInput = CreateFrame("EditBox", "WoWTranslateAddChannelEditBox", chanFrame, "InputBoxTemplate")
+addInput:SetPoint("BOTTOMLEFT", chanFrame, "BOTTOMLEFT", 24, 16)
+addInput:SetWidth(205)
+addInput:SetHeight(22)
+addInput:SetAutoFocus(false)
+
+local function DoAddCustomChannel()
+    local raw = addInput:GetText() or ""
+    raw = string.gsub(raw, "^%s+", "")
+    raw = string.gsub(raw, "%s+$", "")
+    if raw == "" then return end
+    if WoWTranslate_SetCustomChannel then
+        WoWTranslate_SetCustomChannel(raw, nil, nil)
+    end
+    addInput:SetText("")
+    addInput:ClearFocus()
+    WoWTranslate_RefreshChannelRules()
+end
+
+addInput:SetScript("OnEnterPressed", DoAddCustomChannel)
+addInput:SetScript("OnEscapePressed", function() this:ClearFocus() end)
+
+local addBtn = CreateFrame("Button", nil, chanFrame, "UIPanelButtonTemplate")
+addBtn:SetPoint("LEFT", addInput, "RIGHT", 8, 0)
+addBtn:SetWidth(64)
+addBtn:SetHeight(22)
+addBtn:SetText("Add")
+addBtn:SetScript("OnClick", DoAddCustomChannel)
+
+local refreshBtn = CreateFrame("Button", nil, chanFrame, "UIPanelButtonTemplate")
+refreshBtn:SetPoint("BOTTOMRIGHT", chanFrame, "BOTTOMRIGHT", -20, 16)
+refreshBtn:SetWidth(76)
+refreshBtn:SetHeight(22)
+refreshBtn:SetText("Refresh")
+refreshBtn:SetScript("OnClick", WoWTranslate_RefreshChannelRules)
+
+chanFrame:SetScript("OnShow", function()
+    WoWTranslate_RefreshChannelRules()
+end)
+
+function WoWTranslate_ShowChannelRules()
+    WoWTranslate_RefreshChannelRules()
+    chanFrame:Show()
 end

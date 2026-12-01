@@ -128,6 +128,7 @@ local defaults = {
         HARDCORE = false,
         ENGLISH = false,
     },
+    customChannels = {},
     outgoingPrefix = "[Translated by WoWTranslate]",
     outgoingPrefixEnabled = true,
     disableWhileAfk = false,
@@ -2749,13 +2750,18 @@ local function HookChatFrames(force)
                             if channel then
                                 local inChannels = WoWTranslateDB.incomingChannels
                                 local effectiveChannel = channel
+                                local customHandled = false
                                 if channel == "CHANNEL" and capturedArg4 then
                                     local chanName = string.gsub(capturedArg4, "^%d+%.%s*", "")
-                                    if string.find(string.lower(chanName), "^english") then
+                                    local customRule = WoWTranslate_GetCustomChannel and WoWTranslate_GetCustomChannel(chanName)
+                                    if customRule and customRule.incoming ~= nil then
+                                        customHandled = true
+                                        if not customRule.incoming then FlushOriginal(); return end
+                                    elseif string.find(string.lower(chanName), "^english") then
                                         effectiveChannel = "ENGLISH"
                                     end
                                 end
-                                if inChannels and not inChannels[effectiveChannel] then FlushOriginal(); return end
+                                if not customHandled and inChannels and not inChannels[effectiveChannel] then FlushOriginal(); return end
                             end
 
                             if not capturedArg1 or capturedArg1 == "" then FlushOriginal(); return end
@@ -3146,6 +3152,7 @@ local function HookedSendChatMessage(msg, chatType, language, channel)
         return originalSendChatMessage(msg, chatType, language, channel)
     end
     local effectiveOutChannel = chatType
+    local customOutHandled = false
     if chatType == "CHANNEL" and channel then
         -- GetChannelName(number) does not reliably return the name in WoW 1.12;
         -- iterate GetChannelList() instead (returns id, name, id, name, ...).
@@ -3153,14 +3160,22 @@ local function HookedSendChatMessage(msg, chatType, language, channel)
         local channelNum = tonumber(channel)
         for i = 1, table.getn(list), 2 do
             if list[i] == channelNum then
-                if string.find(string.lower(list[i+1] or ""), "^english") then
+                local resolvedName = list[i+1] or ""
+                local customRule = WoWTranslate_GetCustomChannel and WoWTranslate_GetCustomChannel(resolvedName)
+                if customRule and customRule.outgoing ~= nil then
+                    customOutHandled = true
+                    if not customRule.outgoing then
+                        DebugLog("Custom channel disabled for outgoing:", resolvedName)
+                        return originalSendChatMessage(msg, chatType, language, channel)
+                    end
+                elseif string.find(string.lower(resolvedName), "^english") then
                     effectiveOutChannel = "ENGLISH"
                 end
                 break
             end
         end
     end
-    if not WoWTranslateDB.outgoingChannels[effectiveOutChannel] then
+    if not customOutHandled and not WoWTranslateDB.outgoingChannels[effectiveOutChannel] then
         DebugLog("Channel not enabled for outgoing:", effectiveOutChannel)
         return originalSendChatMessage(msg, chatType, language, channel)
     end
@@ -3491,6 +3506,104 @@ function WoWTranslate_SetIncomingChannelEnabled(channel, enabled)
 end
 
 -- ============================================================================
+-- PER-CHANNEL INCOMING / OUTGOING RULES (custom named channels)
+-- ============================================================================
+local function NormalizeCustomChannelKey(channelName)
+    if not channelName then return nil end
+    local trimmed = string.gsub(tostring(channelName), "^%s+", "")
+    trimmed = string.gsub(trimmed, "%s+$", "")
+    -- Strip leading "N. " if caller passed raw arg4 (e.g. "5. China")
+    trimmed = string.gsub(trimmed, "^%d+%.%s*", "")
+    if trimmed == "" then return nil end
+    return string.lower(trimmed), trimmed
+end
+
+-- Look up a custom channel rule by name (checks exact lowercase name first, then
+-- base name before " - " so rules like "trade" match "Trade - Stormwind City").
+function WoWTranslate_GetCustomChannel(channelName)
+    if not WoWTranslateDB or type(WoWTranslateDB.customChannels) ~= "table" then
+        return nil
+    end
+    local key = NormalizeCustomChannelKey(channelName)
+    if not key then return nil end
+    local rule = WoWTranslateDB.customChannels[key]
+    if rule then return rule, key end
+    local dashPos = string.find(key, " - ", 1, true)
+    if dashPos and dashPos > 1 then
+        local baseKey = string.sub(key, 1, dashPos - 1)
+        rule = WoWTranslateDB.customChannels[baseKey]
+        if rule then return rule, baseKey end
+    end
+    return nil, key
+end
+
+-- Return effective default (incoming, outgoing) for a named custom channel when no override exists.
+function WoWTranslate_GetChannelDefaults(channelName)
+    local key = NormalizeCustomChannelKey(channelName) or ""
+    local cat = string.find(key, "^english") and "ENGLISH" or "CHANNEL"
+    local defIn  = (WoWTranslateDB and WoWTranslateDB.incomingChannels and WoWTranslateDB.incomingChannels[cat]) and true or false
+    local defOut = (WoWTranslateDB and WoWTranslateDB.outgoingChannels and WoWTranslateDB.outgoingChannels[cat]) and true or false
+    return defIn, defOut
+end
+
+-- Create or update a per-channel incoming/outgoing override.
+-- incoming / outgoing: boolean (true/false), or nil to keep existing/default value.
+function WoWTranslate_SetCustomChannel(channelName, incoming, outgoing)
+    local key, display = NormalizeCustomChannelKey(channelName)
+    if not key then return false end
+    if not WoWTranslateDB then WoWTranslateDB = {} end
+    if type(WoWTranslateDB.customChannels) ~= "table" then
+        WoWTranslateDB.customChannels = {}
+    end
+    local defIn, defOut = WoWTranslate_GetChannelDefaults(display)
+    local rule = WoWTranslateDB.customChannels[key]
+    if not rule then
+        rule = {
+            displayName = display,
+            incoming = defIn,
+            outgoing = defOut,
+        }
+        WoWTranslateDB.customChannels[key] = rule
+    else
+        rule.displayName = display
+    end
+    if incoming ~= nil then
+        rule.incoming = incoming and true or false
+    end
+    if outgoing ~= nil then
+        rule.outgoing = outgoing and true or false
+    end
+    return true, rule
+end
+
+-- Remove a per-channel override (channel reverts to global World/Local / English setting).
+function WoWTranslate_RemoveCustomChannel(channelName)
+    local key = NormalizeCustomChannelKey(channelName)
+    if not key or not WoWTranslateDB or type(WoWTranslateDB.customChannels) ~= "table" then
+        return false
+    end
+    if WoWTranslateDB.customChannels[key] then
+        WoWTranslateDB.customChannels[key] = nil
+        return true
+    end
+    return false
+end
+
+-- Return joined custom channels as an array of { id = number, name = string }.
+function WoWTranslate_GetJoinedChannels()
+    local result = {}
+    local list = {GetChannelList()}
+    for i = 1, table.getn(list), 2 do
+        local id = list[i]
+        local name = list[i + 1]
+        if id and name and name ~= "" then
+            table.insert(result, { id = id, name = name })
+        end
+    end
+    return result
+end
+
+-- ============================================================================
 -- SLASH COMMANDS
 -- ============================================================================
 SLASH_WOWTRANSLATE1 = "/wt"
@@ -3753,6 +3866,62 @@ SlashCmdList["WOWTRANSLATE"] = function(msg)
             DEFAULT_CHAT_FRAME:AddMessage("  Usage: /wt outchannel <WHISPER|PARTY|GUILD|RAID|SAY|YELL|BATTLEGROUND|CHANNEL>")
         end
 
+    elseif cmd == "chan" or cmd == "channel" then
+        local sub1, rest = strsplit(" ", arg or "", 2)
+        sub1 = string.lower(sub1 or "")
+        if sub1 == "" or sub1 == "list" then
+            DEFAULT_CHAT_FRAME:AddMessage("|cFF00FFFF[WoWTranslate] Per-channel rules:|r")
+            local count = 0
+            if WoWTranslateDB and type(WoWTranslateDB.customChannels) == "table" then
+                for k, r in pairs(WoWTranslateDB.customChannels) do
+                    count = count + 1
+                    local inS = r.incoming and "|cFF00FF00ON|r" or "|cFFFF0000OFF|r"
+                    local outS = r.outgoing and "|cFF00FF00ON|r" or "|cFFFF0000OFF|r"
+                    DEFAULT_CHAT_FRAME:AddMessage("  " .. (r.displayName or k) .. "  In: " .. inS .. "  Out: " .. outS)
+                end
+            end
+            if count == 0 then
+                DEFAULT_CHAT_FRAME:AddMessage("  (none - all custom channels follow global World/Local / English)")
+            end
+            DEFAULT_CHAT_FRAME:AddMessage("  Usage: /wt chan <name> <in|out|both> <on|off> | /wt chan del <name> | /wt chan ui")
+        elseif sub1 == "ui" then
+            if WoWTranslate_ShowChannelRules then
+                WoWTranslate_ShowChannelRules()
+            end
+        elseif sub1 == "del" or sub1 == "remove" or sub1 == "reset" then
+            if rest and rest ~= "" then
+                if WoWTranslate_RemoveCustomChannel(rest) then
+                    DEFAULT_CHAT_FRAME:AddMessage("[WoWTranslate] Removed per-channel rule: " .. rest)
+                    if WoWTranslate_RefreshChannelRules then WoWTranslate_RefreshChannelRules() end
+                else
+                    DEFAULT_CHAT_FRAME:AddMessage("|cFFFF0000[WoWTranslate] No rule found for channel: " .. rest .. "|r")
+                end
+            else
+                DEFAULT_CHAT_FRAME:AddMessage("  Usage: /wt chan del <channelName>")
+            end
+        else
+            local dir, state = strsplit(" ", rest or "", 2)
+            dir = string.lower(dir or "")
+            state = string.lower(state or "")
+            local val = nil
+            if state == "on" or state == "1" or state == "true" then val = true
+            elseif state == "off" or state == "0" or state == "false" then val = false end
+            if val ~= nil and (dir == "in" or dir == "out" or dir == "both") then
+                local inVal = (dir == "in" or dir == "both") and val or nil
+                local outVal = (dir == "out" or dir == "both") and val or nil
+                local ok, rule = WoWTranslate_SetCustomChannel(sub1, inVal, outVal)
+                if ok and rule then
+                    local inS = rule.incoming and "|cFF00FF00ON|r" or "|cFFFF0000OFF|r"
+                    local outS = rule.outgoing and "|cFF00FF00ON|r" or "|cFFFF0000OFF|r"
+                    DEFAULT_CHAT_FRAME:AddMessage("[WoWTranslate] Channel '" .. rule.displayName .. "' -> In: " .. inS .. " | Out: " .. outS)
+                    if WoWTranslate_RefreshChannelRules then WoWTranslate_RefreshChannelRules() end
+                end
+            else
+                DEFAULT_CHAT_FRAME:AddMessage("  Usage: /wt chan <name> <in|out|both> <on|off>")
+                DEFAULT_CHAT_FRAME:AddMessage("  Example: /wt chan china in on  |  /wt chan world out off  |  /wt chan del china")
+            end
+        end
+
     elseif cmd == "prefix" then
         if arg and arg ~= "" then
             WoWTranslateDB.outgoingPrefix = arg
@@ -3898,6 +4067,9 @@ InitializeSettings = function()
     end
     if WoWTranslateDB.incomingChannels.ENGLISH == nil then
         WoWTranslateDB.incomingChannels.ENGLISH = false
+    end
+    if type(WoWTranslateDB.customChannels) ~= "table" then
+        WoWTranslateDB.customChannels = {}
     end
 
     if WoWTranslateDB.translationColorFollow == nil then
