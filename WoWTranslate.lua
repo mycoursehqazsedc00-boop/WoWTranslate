@@ -15,6 +15,13 @@ local DEBUG_MODE = false
 local addonLoaded = false
 local originalAddMessage = nil
 local playerIsAFK = false
+local chatClassByName = {} -- session cache populated from ClassicAPI GetCurrentChatGUID() + GetPlayerInfoByGUID()
+local function IsPlayerAFK()
+    if type(IsChatAFK) == "function" then
+        return IsChatAFK() and true or false
+    end
+    return playerIsAFK
+end
 local dllWarnShown = false
 local translationErrWarnShown = false
 local hookCallCount = 0         -- incremented every time any hook body executes
@@ -572,33 +579,41 @@ local function GetQuestIdFromLinkData(linkData)
     end
 end
 
--- Get English quest name from pfQuest database
--- Returns nil if pfQuest not loaded or quest not found
+-- Get English quest name from pfQuest database or ClassicAPI C_QuestLog.
+-- Returns nil if not found (and queues a server fetch via RequestLoadQuestByID when available).
 local function GetEnglishQuestName(questId)
-    if not pfDB or not pfDB["quests"] then
-        return nil  -- pfQuest not loaded
-    end
-
-    -- Try custom quests first (more specific)
-    local customQuests = pfDB["quests"]["enUS-turtle"]
-    if customQuests and customQuests[questId] then
-        local entry = customQuests[questId]
-        if type(entry) == "table" and entry["T"] then
-            return entry["T"]
+    if pfDB and pfDB["quests"] then
+        -- Try custom quests first (more specific)
+        local customQuests = pfDB["quests"]["enUS-turtle"]
+        if customQuests and customQuests[questId] then
+            local entry = customQuests[questId]
+            if type(entry) == "table" and entry["T"] then
+                return entry["T"]
+            end
+            -- "_" means deleted, fall through to vanilla
         end
-        -- "_" means deleted, fall through to vanilla
-    end
 
-    -- Try vanilla quests
-    local vanillaQuests = pfDB["quests"]["enUS"]
-    if vanillaQuests and vanillaQuests[questId] then
-        local entry = vanillaQuests[questId]
-        if type(entry) == "table" and entry["T"] then
-            return entry["T"]
+        -- Try vanilla quests
+        local vanillaQuests = pfDB["quests"]["enUS"]
+        if vanillaQuests and vanillaQuests[questId] then
+            local entry = vanillaQuests[questId]
+            if type(entry) == "table" and entry["T"] then
+                return entry["T"]
+            end
         end
     end
 
-    return nil  -- Quest not in database
+    if CLASSIC_API_VERSION and C_QuestLog and type(C_QuestLog.GetTitleForQuestID) == "function" then
+        local title = C_QuestLog.GetTitleForQuestID(questId)
+        if title and title ~= "" then
+            return title
+        end
+        if type(C_QuestLog.RequestLoadQuestByID) == "function" then
+            C_QuestLog.RequestLoadQuestByID(questId)
+        end
+    end
+
+    return nil
 end
 
 -- Localize a hyperlink by replacing the display text with the English name
@@ -659,11 +674,26 @@ local function LocalizeHyperlink(link)
                 return result
             end
         end
+    elseif linkType == "spell" or linkType == "enchant" then
+        if CLASSIC_API_VERSION and C_Spell and type(C_Spell.GetSpellName) == "function" then
+            local spellId = GetItemIdFromLinkData(linkData)
+            if spellId then
+                local spellName = C_Spell.GetSpellName(spellId)
+                if spellName and spellName ~= "" then
+                    local result
+                    if colorCode then
+                        result = "|c" .. colorCode .. "|H" .. linkType .. ":" .. linkData .. "|h[" .. spellName .. "]|h|r"
+                    else
+                        result = "|H" .. linkType .. ":" .. linkData .. "|h[" .. spellName .. "]|h"
+                    end
+                    DebugLog("  Rebuilt spell/enchant link:", spellName)
+                    return result
+                end
+            end
+        end
     else
-        DebugLog("  Not an item or quest link, skipping localization")
+        DebugLog("  Not an item, quest, or spell link, skipping localization")
     end
-    -- Quest localization uses pfQuest database (if available)
-    -- Spell localization not supported in vanilla WoW 1.12 (no GetSpellInfo API)
 
     DebugLog("  No localized name, returning original")
     return link  -- No localized name found, return original
@@ -1121,6 +1151,9 @@ local function ResolvePlayerClass(rawName, unit)
     if unit then
         local _, class = UnitClass(unit)
         if class then return class end
+    end
+    if rawName and chatClassByName[rawName] then
+        return chatClassByName[rawName]
     end
     if CLASSIC_API_VERSION and C_PlayerCache and type(C_PlayerCache.GetPlayerInfoByName) == "function" then
         local _, class = C_PlayerCache.GetPlayerInfoByName(rawName)
@@ -1650,6 +1683,22 @@ local function ResolveTooltipPlayerName(tooltip)
         if tooltip.wtUnit and UnitExists(tooltip.wtUnit) then altName = UnitPVPName(tooltip.wtUnit) end
         return tooltip.wtPlayerName, altName
     end
+    -- ClassicAPI fast-path: exact unit lookup with zero guesswork
+    if type(tooltip.GetUnit) == "function" then
+        local _, ttUnit = tooltip:GetUnit()
+        if ttUnit and UnitExists(ttUnit) then
+            if not UnitIsPlayer(ttUnit) then
+                return nil
+            end
+            local name = UnitName(ttUnit)
+            local pvp  = UnitPVPName(ttUnit)
+            if name and name ~= "" then
+                tooltip.wtUnit = ttUnit
+                tooltip.wtPlayerName = name
+                return name, pvp
+            end
+        end
+    end
     if tooltip.wtUnit and UnitExists(tooltip.wtUnit) then
         if not UnitIsPlayer(tooltip.wtUnit) then
             return nil
@@ -1670,7 +1719,7 @@ end
 local function UpdateTooltipPlayerNames(tooltip)
     if not tooltip then return end
     if not WoWTranslateDB or not WoWTranslateDB.enabled then return end
-    if WoWTranslateDB.disableWhileAfk and playerIsAFK then return end
+    if WoWTranslateDB.disableWhileAfk and IsPlayerAFK() then return end
     local doName  = WoWTranslateDB.translatePlayerNames
     local doGuild = WoWTranslateDB.translateGuildNames
     if not doName and not doGuild then return end
@@ -1834,6 +1883,9 @@ local function GetPlayerClassFromName(rawName)
     if ShaguTweaks and ShaguTweaks.GetUnitData then
         local class = ShaguTweaks.GetUnitData(rawName)
         if class and class ~= "UNKNOWN" and class ~= UNKNOWN then return class end
+    end
+    if rawName and chatClassByName[rawName] then
+        return chatClassByName[rawName]
     end
     if CLASSIC_API_VERSION and C_PlayerCache and type(C_PlayerCache.GetPlayerInfoByName) == "function" then
         local _, class = C_PlayerCache.GetPlayerInfoByName(rawName)
@@ -2009,7 +2061,7 @@ local function UpdateNameplateFromPlate(plate)
     if not plate then return end
     if not WoWTranslateDB or not WoWTranslateDB.enabled then return end
     if not WoWTranslateDB.translateNameplates then return end
-    if WoWTranslateDB.disableWhileAfk and playerIsAFK then return end
+    if WoWTranslateDB.disableWhileAfk and IsPlayerAFK() then return end
 
     local overlay = GetNameplateOverlay(plate)
     if not overlay then return end
@@ -2188,7 +2240,7 @@ local function UpdateNameplateGuildOOC(plate)
     if not WoWTranslateDB or not WoWTranslateDB.enabled or not WoWTranslateDB.nameplateGuildOOC then
         HideNameplateGuildLine(plate); return
     end
-    if WoWTranslateDB.disableWhileAfk and playerIsAFK then
+    if WoWTranslateDB.disableWhileAfk and IsPlayerAFK() then
         HideNameplateGuildLine(plate); return
     end
     if IsNameplateUnitInCombat(plate) then
@@ -2321,7 +2373,7 @@ local function HookShaguPlatesNameplates()
         if not parent then return end
         if not WoWTranslateDB or not WoWTranslateDB.enabled then return end
         if not WoWTranslateDB.translateNameplates then return end
-        if WoWTranslateDB.disableWhileAfk and playerIsAFK then return end
+        if WoWTranslateDB.disableWhileAfk and IsPlayerAFK() then return end
         parent.wtNextNameUpdate = nil
         UpdateNameplateFromPlate(parent)
         UpdateNameplateHealthbarVisibility(parent)
@@ -2331,10 +2383,50 @@ local function HookShaguPlatesNameplates()
     return true
 end
 
+-- ClassicAPI C_NamePlate event-driven + zero-allocation buffer fast-path (v1.24.3 [, buf])
+local wtCapiNameplateFrame = nil
+local wtCapiNameplateBuf = {}
+
+local function RefreshClassicAPINameplates()
+    if not (C_NamePlate and type(C_NamePlate.GetNamePlates) == "function") then return end
+    if not WoWTranslateDB or not WoWTranslateDB.enabled or not WoWTranslateDB.translateNameplates then return end
+    if WoWTranslateDB.disableWhileAfk and IsPlayerAFK() then return end
+    local plates = C_NamePlate.GetNamePlates(false, wtCapiNameplateBuf)
+    if not plates then return end
+    for i = 1, table.getn(plates) do
+        local plate = plates[i]
+        if plate then
+            plate.wtNextNameUpdate = nil
+            WoWTranslate_OnNameplateUpdate(plate)
+        end
+    end
+end
+
+local function HookClassicAPINameplates()
+    if not (C_NamePlate and type(C_NamePlate.GetNamePlateForUnit) == "function") then return false end
+    if not wtCapiNameplateFrame then
+        wtCapiNameplateFrame = CreateFrame("Frame")
+        wtCapiNameplateFrame:RegisterEvent("NAME_PLATE_UNIT_ADDED")
+        wtCapiNameplateFrame:SetScript("OnEvent", function()
+            if not WoWTranslateDB or not WoWTranslateDB.enabled or not WoWTranslateDB.translateNameplates then return end
+            if WoWTranslateDB.disableWhileAfk and IsPlayerAFK() then return end
+            local plate = arg1 and C_NamePlate.GetNamePlateForUnit(arg1)
+            if plate then
+                WoWTranslate_OnNameplateShow(plate)
+                plate.wtNextNameUpdate = nil
+                WoWTranslate_OnNameplateUpdate(plate)
+            end
+        end)
+    end
+    RefreshClassicAPINameplates()
+    return true
+end
+
 local function HookNameplates()
     if not WoWTranslateDB or not WoWTranslateDB.translateNameplates then return end
     HookShaguNameplates()
     HookShaguPlatesNameplates()
+    HookClassicAPINameplates()
 end
 -- Forward reference: allows WoWTranslate_SetTranslateNameplates to hook ShaguPlates
 -- when the feature is toggled on mid-session.
@@ -2740,7 +2832,20 @@ local function HookChatFrames(force)
                             end
 
                             if not WoWTranslateDB or not WoWTranslateDB.enabled then FlushOriginal(); return end
-                            if WoWTranslateDB.disableWhileAfk and playerIsAFK then FlushOriginal(); return end
+                            if WoWTranslateDB.disableWhileAfk and IsPlayerAFK() then FlushOriginal(); return end
+
+                            -- ClassicAPI: capture sender class from exact chat GUID (cross-faction)
+                            if capturedArg2 and capturedArg2 ~= "" and not chatClassByName[capturedArg2]
+                               and type(GetCurrentChatGUID) == "function"
+                               and type(GetPlayerInfoByGUID) == "function" then
+                                local chatGuid = GetCurrentChatGUID()
+                                if chatGuid then
+                                    local _, engClass = GetPlayerInfoByGUID(chatGuid)
+                                    if engClass and engClass ~= "" then
+                                        chatClassByName[capturedArg2] = engClass
+                                    end
+                                end
+                            end
 
                             local channel  = EVENT_TO_CHANNEL[capturedEvent]
                             local isSystem = SYSTEM_EVENTS[capturedEvent]
@@ -3142,7 +3247,7 @@ local function HookedSendChatMessage(msg, chatType, language, channel)
     end
 
     -- Skip translation while AFK
-    if WoWTranslateDB.disableWhileAfk and playerIsAFK then
+    if WoWTranslateDB.disableWhileAfk and IsPlayerAFK() then
         return originalSendChatMessage(msg, chatType, language, channel)
     end
 
