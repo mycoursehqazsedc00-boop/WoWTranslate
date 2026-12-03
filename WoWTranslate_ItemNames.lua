@@ -110,9 +110,9 @@ end
 -- { startPos, endPos, replacement, startsWide, endsWide } (non-overlapping, left to right),
 -- or nil when there is none. Only used when translating into English.
 -- Names that are also glossary keys are skipped: the curated glossary entry wins.
-function WoWTranslate_FindItemNames(text)
+function WoWTranslate_FindItemNames(text, ignoreTargetLang)
     if not text or not WoWTranslate_ItemZH then return nil end
-    if WoWTranslateDB and WoWTranslateDB.incomingToLang and WoWTranslateDB.incomingToLang ~= "en" then return nil end
+    if not ignoreTargetLang and WoWTranslateDB and WoWTranslateDB.incomingToLang and WoWTranslateDB.incomingToLang ~= "en" then return nil end
     if index == nil or indexSource ~= WoWTranslate_ItemZH then BuildIndex() end
 
     local len = string.len(text)

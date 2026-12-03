@@ -1150,6 +1150,15 @@ WoWTranslateGlossary["搬砖团"] = "grind run"
 WoWTranslateGlossary["AA团"] = "free roll raid"
 WoWTranslateGlossary["单刷"] = "solo run"
 WoWTranslateGlossary["双刷"] = "duo run"
+WoWTranslateGlossary["不分G"] = "no gold split"
+WoWTranslateGlossary["均分"] = "even split"
+WoWTranslateGlossary["起拍"] = "starting bid"
+WoWTranslateGlossary["流拍"] = "no bid"
+WoWTranslateGlossary["熟练工"] = "experienced player"
+WoWTranslateGlossary["黑龙门任务"] = "Onyxia attunement"
+WoWTranslateGlossary["风歌花"] = "Songflower"
+WoWTranslateGlossary["厄运BUFF"] = "DM Tribute Buffs"
+WoWTranslateGlossary["哈卡心"] = "Heart of Hakkar Buff"
 
 -- ============================================================================
 -- SOCIAL SLANG & PLAYER TYPES
@@ -1884,6 +1893,9 @@ function WoWTranslate_CheckGlossaryPartial(text, withItems)
     table.sort(matches, function(a, b) return a.startPos < b.startPos end)
 
     local parts = {}
+    local protParts = {}
+    local placeholders = {}
+    local phIndex = 0
     local lastEnd = 0
     local prev = nil          -- { text=..., isRepl=..., endsWide=... } of the previous part
     local function push(str, isRepl, startsWide, endsWide)
@@ -1903,16 +1915,23 @@ function WoWTranslate_CheckGlossaryPartial(text, withItems)
     end
     for _, m in ipairs(matches) do
         if m.startPos > lastEnd + 1 then
-            push(string.sub(text, lastEnd + 1, m.startPos - 1), false, false, false)
+            local rawSpan = string.sub(text, lastEnd + 1, m.startPos - 1)
+            push(rawSpan, false, false, false)
+            table.insert(protParts, rawSpan)
         end
         push(m.replacement, true, m.startsWide, m.endsWide)
+        phIndex = phIndex + 1
+        placeholders[phIndex] = m.replacement
+        table.insert(protParts, " http://gl.wt/" .. phIndex .. " ")
         lastEnd = m.endPos
     end
     if lastEnd < textLen then
-        push(string.sub(text, lastEnd + 1), false, false, false)
+        local tail = string.sub(text, lastEnd + 1)
+        push(tail, false, false, false)
+        table.insert(protParts, tail)
     end
 
-    return table.concat(parts, ""), "glossary_partial"
+    return table.concat(parts, ""), "glossary_partial", table.concat(protParts, ""), (phIndex > 0 and placeholders or nil)
 end
 
 -- Main glossary check function - tries exact first, then partial

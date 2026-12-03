@@ -313,6 +313,14 @@ local function PreprocessIncoming(text)
     text = string.gsub(text, "\227\128\130", ". ")   -- 。 U+3002
     text = string.gsub(text, "\239\188\129", "! ")   -- ！ U+FF01
     text = string.gsub(text, "\239\188\159", "? ")   -- ？ U+FF1F
+    -- Party slot shorthand: "3=2" -> "3/5 (need 2)" (only valid party/raid sizes <= 40)
+    text = string.gsub(text, "(%d+)=(%d+)", function(a, b)
+        local na, nb = tonumber(a), tonumber(b)
+        if na and nb and na >= 1 and nb >= 1 and (na + nb) <= 40 then
+            return na .. "/" .. (na + nb) .. " (need " .. nb .. ")"
+        end
+        return a .. "=" .. b
+    end)
     -- Currency: XG = X gold, XY = X silver. Only when not followed by a letter
     -- so "YY" (Shadowfang Keep), "GM" etc. are not touched.
     -- Run BEFORE 88 handling so "88Y" → "88s" (silver), not "bye Y".
@@ -2454,6 +2462,197 @@ local function LFT_ApplyTranslation(entryId, isTitle, translated)
     end
 end
 
+-- Cache key scoped by target language (keeps raw text for "en" for full Hub/DBB/Meeting compat)
+local function GetIncomingCacheKey(rawText, targetLang)
+    if not targetLang or targetLang == "en" then
+        return rawText
+    end
+    return targetLang .. "\2" .. rawText
+end
+
+-- Public Hub v2 helper: returns the cache key for the active (or specified) incoming target language.
+function WoWTranslate_GetCacheKeyForTarget(rawText, targetLang)
+    if not rawText then return nil end
+    local lang = targetLang or (WoWTranslateDB and WoWTranslateDB.incomingToLang) or "en"
+    return GetIncomingCacheKey(rawText, lang)
+end
+
+-- Check if partial glossary output has no source-script text remaining to send to the DLL
+local function IsFullyTranslatedForTarget(text, targetLang)
+    local leftover = DetectSourceLanguage(text)
+    if not leftover then return true end
+    if leftover == targetLang then return true end
+    -- Latin-script targets (es, de, fr, pt) are detected as "en" by DetectSourceLanguage
+    if leftover == "en" and (targetLang == "es" or targetLang == "de" or targetLang == "fr" or targetLang == "pt") then
+        return true
+    end
+    return false
+end
+
+-- Public Hub v2 API: synchronous lookup (target-scoped cache + exact/full-coverage glossary).
+-- Returns: translatedText, true (if resolved locally) OR nil, false (if async DLL needed).
+function WoWTranslate_LookupSync(rawText)
+    if not rawText or rawText == "" then return nil, false end
+    local targetLang = (WoWTranslateDB and WoWTranslateDB.incomingToLang) or "en"
+    local detectedLang = DetectSourceLanguage(rawText)
+    if not detectedLang or detectedLang == targetLang then return nil, false end
+
+    local cacheKey = GetIncomingCacheKey(rawText, targetLang)
+    local cached, found = WoWTranslate_CacheGet(cacheKey)
+    if found and cached and cached ~= "" then
+        local segments = SplitIntoSegments(rawText)
+        return ReconstructMessage(segments, cached), true
+    end
+
+    local segments = SplitIntoSegments(rawText)
+    if not HasTranslatableContent(segments) then return nil, false end
+    local plainText = BuildTranslatableText(segments)
+
+    if targetLang == "en" then
+        if detectedLang == "ko" and WoWTranslate_HasLangGlossary and WoWTranslate_HasLangGlossary("en", "ko") then
+            local exact = WoWTranslate_CheckLangGlossaryExact(plainText, "en", "ko")
+            if exact then return ReconstructMessage(segments, exact), true end
+            local direct = WoWTranslate_CheckLangGlossaryPartial(plainText, "en", "ko")
+            if direct and IsFullyTranslatedForTarget(direct, "en") then
+                return ReconstructMessage(segments, direct), true
+            end
+        else
+            local pre = PreprocessIncoming(plainText)
+            local exact = WoWTranslate_CheckGlossaryExact and WoWTranslate_CheckGlossaryExact(pre)
+            if exact then return ReconstructMessage(segments, exact), true end
+            local partial = WoWTranslate_CheckGlossaryPartial and WoWTranslate_CheckGlossaryPartial(pre, true)
+            if partial and IsFullyTranslatedForTarget(partial, "en") then
+                return ReconstructMessage(segments, partial), true
+            end
+        end
+    elseif WoWTranslate_HasLangGlossary and WoWTranslate_HasLangGlossary(targetLang, detectedLang) then
+        local pre = (detectedLang ~= "en" and WoWTranslate_PreprocessForLang)
+            and WoWTranslate_PreprocessForLang(plainText, targetLang) or plainText
+        local exact = WoWTranslate_CheckLangGlossaryExact(pre, targetLang, detectedLang)
+        if exact then return ReconstructMessage(segments, exact), true end
+        local direct = WoWTranslate_CheckLangGlossaryPartial(pre, targetLang, detectedLang)
+        if direct and detectedLang ~= "en" and IsFullyTranslatedForTarget(direct, targetLang) then
+            return ReconstructMessage(segments, direct), true
+        end
+    end
+
+    return nil, false
+end
+
+-- Public Hub v2 API: full-pipeline async translation for companion addons (DBB2, Meeting).
+-- Runs link segmentation, target-scoped cache, X=Y/currency preprocessing, KO/ES/EN glossaries,
+-- item-name pivot, http://gl.wt/N placeholder protection, and priority-queued DLL dispatch.
+-- Returns: queuedOrHandled (boolean), reason (string or requestId)
+function WoWTranslate_TranslateExternal(rawText, callback, priority)
+    if not rawText or rawText == "" then
+        if callback then callback(nil, "empty") end
+        return false, "empty"
+    end
+    local targetLang = (WoWTranslateDB and WoWTranslateDB.incomingToLang) or "en"
+    local detectedLang = DetectSourceLanguage(rawText)
+    if not detectedLang or detectedLang == targetLang then
+        if callback then callback(rawText, nil) end
+        return true, "same_lang"
+    end
+
+    local segments = SplitIntoSegments(rawText)
+    if not HasTranslatableContent(segments) then
+        if callback then callback(rawText, nil) end
+        return true, "no_text"
+    end
+    local plainText = BuildTranslatableText(segments)
+    local cacheKey = GetIncomingCacheKey(rawText, targetLang)
+
+    local cached, found = WoWTranslate_CacheGet(cacheKey)
+    if found and cached and cached ~= "" then
+        if callback then callback(ReconstructMessage(segments, cached), nil) end
+        return true, "cache"
+    end
+
+    local textToTranslate = plainText
+    local glossaryPlaceholders = nil
+
+    if targetLang == "en" then
+        if detectedLang == "ko" and WoWTranslate_HasLangGlossary and WoWTranslate_HasLangGlossary("en", "ko") then
+            local exact = WoWTranslate_CheckLangGlossaryExact(plainText, "en", "ko")
+            if exact then
+                WoWTranslate_CacheSave(cacheKey, exact)
+                if callback then callback(ReconstructMessage(segments, exact), nil) end
+                return true, "glossary"
+            end
+            local direct, protectedText, ph = WoWTranslate_CheckLangGlossaryPartial(plainText, "en", "ko")
+            if direct then
+                if IsFullyTranslatedForTarget(direct, "en") then
+                    WoWTranslate_CacheSave(cacheKey, direct)
+                    if callback then callback(ReconstructMessage(segments, direct), nil) end
+                    return true, "glossary"
+                end
+                textToTranslate = protectedText or direct
+                glossaryPlaceholders = ph
+            end
+        else
+            plainText = PreprocessIncoming(plainText)
+            textToTranslate = plainText
+            local exact = WoWTranslate_CheckGlossaryExact and WoWTranslate_CheckGlossaryExact(plainText)
+            if exact then
+                WoWTranslate_CacheSave(cacheKey, exact)
+                if callback then callback(ReconstructMessage(segments, exact), nil) end
+                return true, "glossary"
+            end
+            if WoWTranslate_CheckGlossaryPartial then
+                local direct, _, protectedText, ph = WoWTranslate_CheckGlossaryPartial(plainText, true)
+                if direct then
+                    if IsFullyTranslatedForTarget(direct, "en") then
+                        WoWTranslate_CacheSave(cacheKey, direct)
+                        if callback then callback(ReconstructMessage(segments, direct), nil) end
+                        return true, "glossary"
+                    end
+                    textToTranslate = protectedText or direct
+                    glossaryPlaceholders = ph
+                end
+            end
+        end
+    elseif WoWTranslate_HasLangGlossary and WoWTranslate_HasLangGlossary(targetLang, detectedLang) then
+        if detectedLang ~= "en" and WoWTranslate_PreprocessForLang then
+            plainText = WoWTranslate_PreprocessForLang(plainText, targetLang)
+            textToTranslate = plainText
+        end
+        local exact = WoWTranslate_CheckLangGlossaryExact(plainText, targetLang, detectedLang)
+        if exact then
+            WoWTranslate_CacheSave(cacheKey, exact)
+            if callback then callback(ReconstructMessage(segments, exact), nil) end
+            return true, "glossary"
+        end
+        local direct, protectedText, ph = WoWTranslate_CheckLangGlossaryPartial(plainText, targetLang, detectedLang)
+        if direct then
+            if detectedLang ~= "en" and IsFullyTranslatedForTarget(direct, targetLang) then
+                WoWTranslate_CacheSave(cacheKey, direct)
+                if callback then callback(ReconstructMessage(segments, direct), nil) end
+                return true, "glossary"
+            end
+            textToTranslate = protectedText or direct
+            glossaryPlaceholders = ph
+        end
+    end
+
+    if not WoWTranslate_API or not WoWTranslate_API.IsAvailable() then
+        if callback then callback(nil, "dll_unavailable") end
+        return false, "dll_unavailable"
+    end
+
+    return WoWTranslate_API.Translate(textToTranslate, function(translation, err)
+        if translation and translation ~= "" then
+            if glossaryPlaceholders and WoWTranslate_RestoreGlossaryPlaceholders then
+                translation = WoWTranslate_RestoreGlossaryPlaceholders(translation, glossaryPlaceholders)
+            end
+            WoWTranslate_CacheSave(cacheKey, translation)
+            if callback then callback(ReconstructMessage(segments, translation), nil) end
+        else
+            if callback then callback(nil, err) end
+        end
+    end, detectedLang, priority or "LOW")
+end
+
 local function LFT_TranslateField(entryId, rawText, isTitle)
     if not rawText or rawText == "" then return end
     local detectedLang = DetectSourceLanguage(rawText)
@@ -2461,36 +2660,92 @@ local function LFT_TranslateField(entryId, rawText, isTitle)
     local targetLang = (WoWTranslateDB and WoWTranslateDB.incomingToLang) or "en"
     if detectedLang == targetLang then return end
 
+    local cacheKey = GetIncomingCacheKey(rawText, targetLang)
+
     -- Cache hit: instant, no API call needed
-    local cached, found = WoWTranslate_CacheGet(rawText)
+    local cached, found = WoWTranslate_CacheGet(cacheKey)
     if found then
         LFT_ApplyTranslation(entryId, isTitle, cached)
         return
     end
 
     local textToTranslate = rawText
+    local glossaryPlaceholders = nil
     if targetLang == "en" then
-        -- Exact glossary hit: full-text WoW slang match
-        if WoWTranslate_CheckGlossaryExact then
-            local glossaryResult = WoWTranslate_CheckGlossaryExact(rawText)
+        if detectedLang == "ko" and WoWTranslate_HasLangGlossary and WoWTranslate_HasLangGlossary("en", "ko") then
+            local glossaryResult = WoWTranslate_CheckLangGlossaryExact(rawText, "en", "ko")
             if glossaryResult then
-                WoWTranslate_CacheSave(rawText, glossaryResult)
+                WoWTranslate_CacheSave(cacheKey, glossaryResult)
+                LFT_ApplyTranslation(entryId, isTitle, glossaryResult)
+                return
+            end
+            local directText, protectedText, ph = WoWTranslate_CheckLangGlossaryPartial(rawText, "en", "ko")
+            if directText then
+                if IsFullyTranslatedForTarget(directText, "en") then
+                    WoWTranslate_CacheSave(cacheKey, directText)
+                    LFT_ApplyTranslation(entryId, isTitle, directText)
+                    return
+                end
+                textToTranslate = protectedText or directText
+                glossaryPlaceholders = ph
+            end
+        else
+            -- Exact glossary hit: full-text WoW slang match
+            if WoWTranslate_CheckGlossaryExact then
+                local glossaryResult = WoWTranslate_CheckGlossaryExact(rawText)
+                if glossaryResult then
+                    WoWTranslate_CacheSave(cacheKey, glossaryResult)
+                    LFT_ApplyTranslation(entryId, isTitle, glossaryResult)
+                    return
+                end
+            end
+
+            -- Partial glossary preprocessing then API translation (placeholder-protected)
+            if WoWTranslate_CheckGlossaryPartial then
+                local partial, _, protectedPartial, ph = WoWTranslate_CheckGlossaryPartial(rawText)
+                if partial then
+                    if IsFullyTranslatedForTarget(partial, "en") then
+                        WoWTranslate_CacheSave(cacheKey, partial)
+                        LFT_ApplyTranslation(entryId, isTitle, partial)
+                        return
+                    end
+                    textToTranslate = protectedPartial or partial
+                    glossaryPlaceholders = ph
+                end
+            end
+        end
+    elseif WoWTranslate_HasLangGlossary and WoWTranslate_HasLangGlossary(targetLang, detectedLang) then
+        local preText = WoWTranslate_PreprocessForLang and WoWTranslate_PreprocessForLang(rawText, targetLang) or rawText
+        textToTranslate = preText
+        if WoWTranslate_CheckLangGlossaryExact then
+            local glossaryResult = WoWTranslate_CheckLangGlossaryExact(preText, targetLang, detectedLang)
+            if glossaryResult then
+                WoWTranslate_CacheSave(cacheKey, glossaryResult)
                 LFT_ApplyTranslation(entryId, isTitle, glossaryResult)
                 return
             end
         end
-
-        -- Partial glossary preprocessing then API translation
-        if WoWTranslate_CheckGlossaryPartial then
-            local partial = WoWTranslate_CheckGlossaryPartial(rawText)
-            if partial then textToTranslate = partial end
+        if WoWTranslate_CheckLangGlossaryPartial then
+            local directText, protectedText, ph = WoWTranslate_CheckLangGlossaryPartial(preText, targetLang, detectedLang)
+            if directText then
+                if detectedLang ~= "en" and IsFullyTranslatedForTarget(directText, targetLang) then
+                    WoWTranslate_CacheSave(cacheKey, directText)
+                    LFT_ApplyTranslation(entryId, isTitle, directText)
+                    return
+                end
+                textToTranslate = protectedText or directText
+                glossaryPlaceholders = ph
+            end
         end
     end
 
     if not WoWTranslate_API or not WoWTranslate_API.IsAvailable() then return end
     WoWTranslate_API.Translate(textToTranslate, function(translation, err)
         if translation and translation ~= "" then
-            WoWTranslate_CacheSave(rawText, translation)
+            if glossaryPlaceholders and WoWTranslate_RestoreGlossaryPlaceholders then
+                translation = WoWTranslate_RestoreGlossaryPlaceholders(translation, glossaryPlaceholders)
+            end
+            WoWTranslate_CacheSave(cacheKey, translation)
             LFT_ApplyTranslation(entryId, isTitle, translation)
         end
     end, detectedLang, "LOW")
@@ -2996,7 +3251,8 @@ local function HookChatFrames(force)
                                 frameTranslationTargets[capturedArg1][capturedThis] = true
                             end
 
-                            local cached, found = WoWTranslate_CacheGet(capturedArg1)
+                            local cacheKey = GetIncomingCacheKey(capturedArg1, incomingTargetLang)
+                            local cached, found = WoWTranslate_CacheGet(cacheKey)
                             if found then
                                 DebugLog("Cache hit")
                                 local reconstructed = ReconstructMessage(segments, cached)
@@ -3006,54 +3262,128 @@ local function HookChatFrames(force)
                             end
 
                             local textToTranslate = plainText
+                            local glossaryPlaceholders = nil
                             if detectedLang == "en" then
-                                -- English source: apply EN→ZH outgoing glossary
-                                if WoWTranslate_CheckOutGlossaryExact then
-                                    local r = WoWTranslate_CheckOutGlossaryExact(plainText)
-                                    if r then
-                                        DebugLog("Outgoing glossary exact (incoming EN):", r)
-                                        WoWTranslate_CacheSave(capturedArg1, r)
+                                -- English source -> Chinese: apply EN→ZH outgoing glossary only when target is zh
+                                if incomingTargetLang == "zh" then
+                                    if WoWTranslate_CheckOutGlossaryExact then
+                                        local r = WoWTranslate_CheckOutGlossaryExact(plainText)
+                                        if r then
+                                            DebugLog("Outgoing glossary exact (incoming EN):", r)
+                                            WoWTranslate_CacheSave(cacheKey, r)
+                                            frameTranslationTargets[capturedArg1] = nil
+                                            ResolveNamesAndPost(ReconstructMessage(segments, r), PostWTMsg)
+                                            return
+                                        end
+                                    end
+                                    if WoWTranslate_CheckOutGlossaryPartial then
+                                        local r = WoWTranslate_CheckOutGlossaryPartial(plainText)
+                                        if r then
+                                            DebugLog("Outgoing glossary partial (incoming EN):", r)
+                                            textToTranslate = r
+                                        end
+                                    end
+                                elseif WoWTranslate_HasLangGlossary and WoWTranslate_HasLangGlossary(incomingTargetLang, "en") then
+                                    -- English source -> Spanish (EN→ES gaming abbreviations with placeholder protection)
+                                    local langExact = WoWTranslate_CheckLangGlossaryExact(plainText, incomingTargetLang, "en")
+                                    if langExact then
+                                        DebugLog("Lang glossary exact (en->" .. incomingTargetLang .. "):", langExact)
+                                        WoWTranslate_CacheSave(cacheKey, langExact)
                                         frameTranslationTargets[capturedArg1] = nil
-                                        ResolveNamesAndPost(ReconstructMessage(segments, r), PostWTMsg)
+                                        ResolveNamesAndPost(ReconstructMessage(segments, langExact), PostWTMsg)
                                         return
                                     end
-                                end
-                                if WoWTranslate_CheckOutGlossaryPartial then
-                                    local r = WoWTranslate_CheckOutGlossaryPartial(plainText)
-                                    if r then
-                                        DebugLog("Outgoing glossary partial (incoming EN):", r)
-                                        textToTranslate = r
+                                    local directText, protectedText, ph = WoWTranslate_CheckLangGlossaryPartial(plainText, incomingTargetLang, "en")
+                                    if directText then
+                                        textToTranslate = protectedText or directText
+                                        glossaryPlaceholders = ph
+                                        DebugLog("Lang glossary protected (en->" .. incomingTargetLang .. "), sending to API")
                                     end
                                 end
                             else
                                 if incomingTargetLang == "en" then
-                                    -- Preprocess: currency (XG = gold, XY = silver), 88 = bye, 110 = patrol
-                                    plainText = PreprocessIncoming(plainText)
-                                    textToTranslate = plainText
-                                    -- CJK/Russian source: apply ZH→EN incoming glossary
-                                    local glossaryResult = WoWTranslate_CheckGlossaryExact(plainText)
-                                    if glossaryResult then
-                                        DebugLog("Glossary exact:", glossaryResult)
-                                        WoWTranslate_CacheSave(capturedArg1, glossaryResult)
-                                        frameTranslationTargets[capturedArg1] = nil
-                                        ResolveNamesAndPost(ReconstructMessage(segments, glossaryResult), PostWTMsg)
-                                        return
-                                    end
-                                    -- withItems: also resolve Chinese item names typed without a link
-                                    local partialResult = WoWTranslate_CheckGlossaryPartial(plainText, true)
-                                    if partialResult then
-                                        -- DetectSourceLanguage answers "en" for any English text, so "nothing left to
-                                        -- translate" means: no foreign-script characters remain (nil or "en").
-                                        local leftover = DetectSourceLanguage(partialResult)
-                                        if not leftover or leftover == "en" then
-                                            DebugLog("Glossary full partial:", partialResult)
-                                            WoWTranslate_CacheSave(capturedArg1, partialResult)
+                                    if detectedLang == "ko" and WoWTranslate_HasLangGlossary and WoWTranslate_HasLangGlossary("en", "ko") then
+                                        -- Korean source -> English: apply KO->EN WoW glossary with placeholder protection
+                                        local langExact = WoWTranslate_CheckLangGlossaryExact(plainText, "en", "ko")
+                                        if langExact then
+                                            DebugLog("Lang glossary exact (ko->en):", langExact)
+                                            WoWTranslate_CacheSave(cacheKey, langExact)
                                             frameTranslationTargets[capturedArg1] = nil
-                                            ResolveNamesAndPost(ReconstructMessage(segments, partialResult), PostWTMsg)
+                                            ResolveNamesAndPost(ReconstructMessage(segments, langExact), PostWTMsg)
                                             return
                                         end
-                                        textToTranslate = partialResult
-                                        DebugLog("Glossary pre-processed, sending to API")
+                                        local directText, protectedText, ph = WoWTranslate_CheckLangGlossaryPartial(plainText, "en", "ko")
+                                        if directText then
+                                            if IsFullyTranslatedForTarget(directText, "en") then
+                                                DebugLog("Lang glossary full partial (ko->en):", directText)
+                                                WoWTranslate_CacheSave(cacheKey, directText)
+                                                frameTranslationTargets[capturedArg1] = nil
+                                                ResolveNamesAndPost(ReconstructMessage(segments, directText), PostWTMsg)
+                                                return
+                                            end
+                                            textToTranslate = protectedText or directText
+                                            glossaryPlaceholders = ph
+                                            DebugLog("Lang glossary protected (ko->en), sending to API")
+                                        end
+                                    else
+                                        -- Preprocess: X=Y slots, currency (XG = gold, XY = silver), 88 = bye, 110 = patrol
+                                        plainText = PreprocessIncoming(plainText)
+                                        textToTranslate = plainText
+                                        -- CJK/Russian source: apply ZH→EN incoming glossary
+                                        local glossaryResult = WoWTranslate_CheckGlossaryExact(plainText)
+                                        if glossaryResult then
+                                            DebugLog("Glossary exact:", glossaryResult)
+                                            WoWTranslate_CacheSave(cacheKey, glossaryResult)
+                                            frameTranslationTargets[capturedArg1] = nil
+                                            ResolveNamesAndPost(ReconstructMessage(segments, glossaryResult), PostWTMsg)
+                                            return
+                                        end
+                                        -- withItems: also resolve Chinese item names typed without a link
+                                        -- Protect matched glossary/item terms with http://gl.wt/N placeholders
+                                        local partialResult, _, protectedPartial, ph = WoWTranslate_CheckGlossaryPartial(plainText, true)
+                                        if partialResult then
+                                            -- DetectSourceLanguage answers "en" for any English text, so "nothing left to
+                                            -- translate" means: no foreign-script characters remain (nil or "en").
+                                            local leftover = DetectSourceLanguage(partialResult)
+                                            if not leftover or leftover == "en" then
+                                                DebugLog("Glossary full partial:", partialResult)
+                                                WoWTranslate_CacheSave(cacheKey, partialResult)
+                                                frameTranslationTargets[capturedArg1] = nil
+                                                ResolveNamesAndPost(ReconstructMessage(segments, partialResult), PostWTMsg)
+                                                return
+                                            end
+                                            textToTranslate = protectedPartial or partialResult
+                                            glossaryPlaceholders = ph
+                                            DebugLog("Glossary protected (zh->en), sending to API")
+                                        end
+                                    end
+                                elseif WoWTranslate_HasLangGlossary and WoWTranslate_HasLangGlossary(incomingTargetLang, detectedLang) then
+                                    -- Dedicated WoW glossary for Korean (ko) / Spanish (es) with X=Y & currency preprocessing
+                                    -- and http://gl.wt/N placeholder protection against Google homonym corruption
+                                    if WoWTranslate_PreprocessForLang then
+                                        plainText = WoWTranslate_PreprocessForLang(plainText, incomingTargetLang)
+                                        textToTranslate = plainText
+                                    end
+                                    local langExact = WoWTranslate_CheckLangGlossaryExact(plainText, incomingTargetLang, detectedLang)
+                                    if langExact then
+                                        DebugLog("Lang glossary exact (" .. incomingTargetLang .. "):", langExact)
+                                        WoWTranslate_CacheSave(cacheKey, langExact)
+                                        frameTranslationTargets[capturedArg1] = nil
+                                        ResolveNamesAndPost(ReconstructMessage(segments, langExact), PostWTMsg)
+                                        return
+                                    end
+                                    local directText, protectedText, ph = WoWTranslate_CheckLangGlossaryPartial(plainText, incomingTargetLang, detectedLang)
+                                    if directText then
+                                        if IsFullyTranslatedForTarget(directText, incomingTargetLang) then
+                                            DebugLog("Lang glossary full partial (" .. incomingTargetLang .. "):", directText)
+                                            WoWTranslate_CacheSave(cacheKey, directText)
+                                            frameTranslationTargets[capturedArg1] = nil
+                                            ResolveNamesAndPost(ReconstructMessage(segments, directText), PostWTMsg)
+                                            return
+                                        end
+                                        textToTranslate = protectedText or directText
+                                        glossaryPlaceholders = ph
+                                        DebugLog("Lang glossary protected (" .. incomingTargetLang .. "), sending to API")
                                     end
                                 end
                             end
@@ -3094,9 +3424,12 @@ local function HookChatFrames(force)
                                     pendingRawByTranslated[textToTranslate] = nil
                                 end
                                 if translation and translation ~= "" then
+                                    if glossaryPlaceholders and WoWTranslate_RestoreGlossaryPlaceholders then
+                                        translation = WoWTranslate_RestoreGlossaryPlaceholders(translation, glossaryPlaceholders)
+                                    end
                                     DebugLog("Translation:", string.sub(translation, 1, 50))
                                     translationErrWarnShown = false
-                                    WoWTranslate_CacheSave(capturedArg1, translation)
+                                    WoWTranslate_CacheSave(cacheKey, translation)
                                     local reconstructed = ReconstructMessage(segments, translation)
                                     -- replaceMode: original was suppressed; clear all frames' safety net entries.
                                     local rpKeys = pendingReplaceByRaw[capturedArg1]
@@ -3326,9 +3659,11 @@ local function HookedSendChatMessage(msg, chatType, language, channel)
     local textToTranslate = BuildTranslatableText(segments)
     DebugLog("Outgoing to translate:", textToTranslate)
 
-    -- Apply the glossary that matches the outgoing source language direction.
+    -- Apply the glossary that matches the outgoing source/target language direction.
     local outFromLang = WoWTranslateDB.outgoingFromLang or "en"
-    if outFromLang == "en" then
+    local outToLang = WoWTranslateDB.outgoingToLang or "zh"
+    local outPlaceholders = nil
+    if outFromLang == "en" and outToLang == "zh" then
         -- Convert EN currency notation to CN before glossary/API (Xg→XG, Xs→XY)
         textToTranslate = PreprocessOutgoing(textToTranslate)
         -- EN→ZH: apply EN→ZH outgoing glossary
@@ -3342,8 +3677,16 @@ local function HookedSendChatMessage(msg, chatType, language, channel)
                 textToTranslate = glossaryResult
             end
         end
-    else
-        -- ZH→EN (or other non-English source): apply ZH→EN incoming glossary
+    elseif (outFromLang == "ko" or outFromLang == "es") and WoWTranslate_CheckOutLangGlossary then
+        -- KO/ES → EN/ZH outgoing glossary with placeholder protection
+        local directOut, protectedOut, ph = WoWTranslate_CheckOutLangGlossary(textToTranslate, outFromLang, outToLang)
+        if directOut then
+            DebugLog("Outgoing glossary (" .. outFromLang .. "->" .. outToLang .. ") applied:", directOut)
+            textToTranslate = protectedOut or directOut
+            outPlaceholders = ph
+        end
+    elseif outFromLang == "zh" and outToLang == "en" then
+        -- ZH→EN: apply ZH→EN incoming glossary
         if WoWTranslate_CheckGlossaryExact then
             local glossaryResult = WoWTranslate_CheckGlossaryExact(textToTranslate)
             if not glossaryResult and WoWTranslate_CheckGlossaryPartial then
@@ -3386,6 +3729,9 @@ local function HookedSendChatMessage(msg, chatType, language, channel)
         outgoingQueue[queueId] = nil
 
         if translation then
+            if outPlaceholders and WoWTranslate_RestoreGlossaryPlaceholders then
+                translation = WoWTranslate_RestoreGlossaryPlaceholders(translation, outPlaceholders)
+            end
             DebugLog("Outgoing translation received:", translation)
 
             -- Reconstruct message with original hyperlinks
@@ -3478,7 +3824,9 @@ function WoWTranslate_PrepareOutgoing(msg, callback)
 
     -- Same glossary stage as the outgoing hook.
     local outFromLang = WoWTranslateDB.outgoingFromLang or "en"
-    if outFromLang == "en" then
+    local outToLang = WoWTranslateDB.outgoingToLang or "zh"
+    local outPlaceholders = nil
+    if outFromLang == "en" and outToLang == "zh" then
         textToTranslate = PreprocessOutgoing(textToTranslate)
         if WoWTranslate_CheckOutGlossaryExact then
             local glossaryResult = WoWTranslate_CheckOutGlossaryExact(textToTranslate)
@@ -3487,7 +3835,13 @@ function WoWTranslate_PrepareOutgoing(msg, callback)
             end
             if glossaryResult then textToTranslate = glossaryResult end
         end
-    else
+    elseif (outFromLang == "ko" or outFromLang == "es") and WoWTranslate_CheckOutLangGlossary then
+        local directOut, protectedOut, ph = WoWTranslate_CheckOutLangGlossary(textToTranslate, outFromLang, outToLang)
+        if directOut then
+            textToTranslate = protectedOut or directOut
+            outPlaceholders = ph
+        end
+    elseif outFromLang == "zh" and outToLang == "en" then
         if WoWTranslate_CheckGlossaryExact then
             local glossaryResult = WoWTranslate_CheckGlossaryExact(textToTranslate)
             if not glossaryResult and WoWTranslate_CheckGlossaryPartial then
@@ -3503,6 +3857,9 @@ function WoWTranslate_PrepareOutgoing(msg, callback)
             DebugLog("PrepareOutgoing failed:", err)
             callback(nil, err or "translation failed")
             return
+        end
+        if outPlaceholders and WoWTranslate_RestoreGlossaryPlaceholders then
+            translation = WoWTranslate_RestoreGlossaryPlaceholders(translation, outPlaceholders)
         end
         local reconstructed = ReconstructMessage(segments, translation)
         local finalMsg

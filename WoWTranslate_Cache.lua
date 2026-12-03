@@ -112,15 +112,23 @@ function WoWTranslate_RegisterCallback(eventName, fn)
     return true
 end
 
-local function FireOnTranslated(text, translation)
+local function FireOnTranslated(key, translation)
     if firingTranslationCallbacks then return end
     local count = table.getn(translationCallbacks)
     if count == 0 then return end
     -- Skip internal player/guild name cache keys ("\1wt_name:...", "\1wt_guild:...")
-    if string.byte(text, 1) == 1 then return end
+    if string.byte(key, 1) == 1 then return end
+    -- Unpack target-language prefix "<lang>\2<rawText>" (default "en" when unprefixed)
+    local rawText = key
+    local targetLang = "en"
+    local sepPos = string.find(key, "\2", 1, true)
+    if sepPos and sepPos > 1 and sepPos <= 6 then
+        targetLang = string.sub(key, 1, sepPos - 1)
+        rawText = string.sub(key, sepPos + 1)
+    end
     firingTranslationCallbacks = true
     for i = 1, count do
-        pcall(translationCallbacks[i], text, translation)
+        pcall(translationCallbacks[i], rawText, translation, targetLang)
     end
     firingTranslationCallbacks = false
 end
