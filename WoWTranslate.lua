@@ -454,9 +454,21 @@ end
 local itemCacheQueue = {}
 local itemCacheCounter = 0
 
--- Hidden tooltip for forcing item cache population
-local itemCacheTooltip = CreateFrame("GameTooltip", "WoWTranslateItemCacheTooltip", nil, "GameTooltipTemplate")
-itemCacheTooltip:SetOwner(WorldFrame, "ANCHOR_NONE")
+-- Hidden tooltip for forcing item cache population (lazy-created on demand)
+local itemCacheTooltip = nil
+
+local function GetItemCacheTooltip()
+    if itemCacheTooltip and itemCacheTooltip.SetOwner and itemCacheTooltip.SetHyperlink then
+        return itemCacheTooltip
+    end
+    local tip = getglobal("WoWTranslateItemCacheTooltip") or CreateFrame("GameTooltip", "WoWTranslateItemCacheTooltip", nil, "GameTooltipTemplate")
+    if tip and tip.SetOwner then
+        tip:SetOwner(UIParent or WorldFrame, "ANCHOR_NONE")
+        itemCacheTooltip = tip
+        return tip
+    end
+    return nil
+end
 
 -- Force item data to be requested from server using SetHyperlink
 -- This is more reliable than just calling GetItemInfo()
@@ -468,9 +480,13 @@ local function TriggerItemCache(itemId)
             return
         end
     end
-    local itemString = "item:" .. itemId .. ":0:0:0"
-    itemCacheTooltip:SetHyperlink(itemString)
-    DebugLog("Triggered cache for item:", itemId)
+    local tip = GetItemCacheTooltip()
+    if tip and tip.SetHyperlink then
+        local itemString = "item:" .. itemId .. ":0:0:0"
+        tip:SetOwner(UIParent or WorldFrame, "ANCHOR_NONE")
+        pcall(tip.SetHyperlink, tip, itemString)
+        DebugLog("Triggered cache for item:", itemId)
+    end
 end
 
 -- Extract all item IDs from a text string
