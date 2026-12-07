@@ -653,8 +653,8 @@ WoWTranslateOutGlossary["convert to raid"] = "转团"
 WoWTranslateOutGlossary["faction"] = "阵营"
 WoWTranslateOutGlossary["report"] = "举报"
 WoWTranslateOutGlossary["casual"] = "休闲"
-WoWTranslateGlossary["Quest"] = "任务"
-WoWTranslateGlossary["quest"] = "任务"
+WoWTranslateOutGlossary["Quest"] = "任务"
+WoWTranslateOutGlossary["quest"] = "任务"
 WoWTranslateOutGlossary["elite mob"] = "精英怪"
 WoWTranslateOutGlossary["trash mob"] = "小怪"
 WoWTranslateOutGlossary["bot"] = "脚本"
@@ -827,32 +827,87 @@ WoWTranslateOutGlossary["ready?"]           = "来不来？"
 -- OUTGOING GLOSSARY LOOKUP FUNCTIONS
 -- ============================================================================
 
--- Keys sorted longest first (lowercased for case-insensitive matching); built once and cached.
-local outSortedKeysCache = nil
+-- First-byte prefix buckets (lowercased ASCII for O(textLen) case-insensitive matching); built once and cached.
+local strbyte  = string.byte
+local strsub   = string.sub
+local strlen   = string.len
+local strlower = string.lower
+local tinsert  = table.insert
+local tgetn    = table.getn
+local tsort    = table.sort
+local tconcat  = table.concat
+
+local outBucketsCache = nil
 local outLowerMap = nil
 
+local function IsOutAsciiAlnum(byte)
+    return byte and (
+        (byte >= 65 and byte <= 90) or
+        (byte >= 97 and byte <= 122) or
+        (byte >= 48 and byte <= 57)
+    )
+end
+
+local function CompareOutBucketEntry(a, b)
+    if a.keyLen ~= b.keyLen then return a.keyLen > b.keyLen end
+    return a.key < b.key
+end
+
+local function CompareOutCandidatePriority(a, b)
+    if a.keyLen ~= b.keyLen then return a.keyLen > b.keyLen end
+    if a.key ~= b.key then return a.key < b.key end
+    return a.startPos < b.startPos
+end
+
+local function CompareOutMatchStartPos(a, b)
+    return a.startPos < b.startPos
+end
+
 local function BuildOutGlossaryCache()
-    if outSortedKeysCache then return end
+    if outBucketsCache then return end
     local lowerMap = {}
-    local keys = {}
+    local buckets = {}
     for k, v in pairs(WoWTranslateOutGlossary) do
-        local lk = string.lower(k)
+        local lk = strlower(k)
         if not lowerMap[lk] or lk == k then
             lowerMap[lk] = v
         end
     end
-    for lk, _ in pairs(lowerMap) do
-        table.insert(keys, lk)
+    for lk, v in pairs(lowerMap) do
+        local klen = strlen(lk)
+        if klen > 0 then
+            local b1 = strbyte(lk, 1)
+            local bucket = buckets[b1]
+            if not bucket then
+                bucket = {}
+                buckets[b1] = bucket
+            end
+            tinsert(bucket, {
+                key      = lk,
+                keyLen   = klen,
+                nextByte = (klen > 1) and strbyte(lk, 2) or nil,
+                lastByte = strbyte(lk, klen),
+                rep      = v,
+                reqB     = (klen <= 4),
+            })
+        end
     end
-    -- Longest first; equal lengths are ordered by the key itself so the result does not depend on
-    -- table iteration order.
-    table.sort(keys, function(a, b)
-        local la, lb = string.len(a), string.len(b)
-        if la ~= lb then return la > lb end
-        return a < b
-    end)
+    for _, bucket in pairs(buckets) do
+        tsort(bucket, CompareOutBucketEntry)
+        local bn = tgetn(bucket)
+        bucket.n = bn
+        bucket.minLen = bucket[bn].keyLen
+        local allReqB = true
+        for i = 1, bn do
+            if not bucket[i].reqB then
+                allReqB = false
+                break
+            end
+        end
+        bucket.allReqB = allReqB
+    end
     outLowerMap = lowerMap
-    outSortedKeysCache = keys
+    outBucketsCache = buckets
 end
 
 function WoWTranslate_CheckOutGlossaryExact(text)
@@ -860,89 +915,107 @@ function WoWTranslate_CheckOutGlossaryExact(text)
         return WoWTranslateOutGlossary[text]
     end
     BuildOutGlossaryCache()
-    return outLowerMap[string.lower(text)]
+    return outLowerMap[strlower(text)]
 end
 
 function WoWTranslate_CheckOutGlossaryPartial(text)
     BuildOutGlossaryCache()
-    local sortedKeys = outSortedKeysCache
-    local lowerText = string.lower(text)
+    local buckets = outBucketsCache
+    local lowerText = strlower(text)
+    local isAlphanumeric = IsOutAsciiAlnum
 
-    local function isAlphanumeric(byte)
-        return byte and (
-            (byte >= 65 and byte <= 90) or
-            (byte >= 97 and byte <= 122) or
-            (byte >= 48 and byte <= 57)
-        )
-    end
+    local candidates = nil
+    local candCount = 0
+    local textLen = strlen(text)
+    local prevIsAlnum = false
 
-    local matches = {}
-    local textLen = string.len(text)
-
-    for _, key in ipairs(sortedKeys) do
-        local keyLen = string.len(key)
-
-        local requireBoundary = false
-        if keyLen <= 4 then
-            requireBoundary = true
-        end
-
-        local pos = 1
-        while pos <= textLen do
-            local startPos, endPos = string.find(lowerText, key, pos, true)
-            if not startPos then break end
-
-            local ok = true
-
-            if requireBoundary then
-                local before = startPos > 1 and string.byte(text, startPos - 1) or nil
-                local after  = endPos < textLen and string.byte(text, endPos + 1) or nil
-                if isAlphanumeric(before) or isAlphanumeric(after) then
-                    ok = false
-                end
-            end
-
-            if ok then
-                for _, m in ipairs(matches) do
-                    if startPos <= m.endPos and endPos >= m.startPos then
-                        ok = false
-                        break
+    for pos = 1, textLen do
+        local b1 = strbyte(lowerText, pos)
+        local bucket = buckets[b1]
+        local remLen = textLen - pos + 1
+        if bucket and remLen >= bucket.minLen and not (prevIsAlnum and bucket.allReqB) then
+            local nextB = (remLen > 1) and strbyte(lowerText, pos + 1) or nil
+            for i = 1, bucket.n do
+                local e = bucket[i]
+                if not (e.reqB and prevIsAlnum) then
+                    local endPos = pos + e.keyLen - 1
+                    if endPos <= textLen and (not e.nextByte or nextB == e.nextByte) and strbyte(lowerText, endPos) == e.lastByte then
+                        local ok = true
+                        if e.reqB and endPos < textLen and isAlphanumeric(strbyte(text, endPos + 1)) then
+                            ok = false
+                        end
+                        if ok and (e.keyLen == 1 or strsub(lowerText, pos, endPos) == e.key) then
+                            if not candidates then candidates = {} end
+                            candCount = candCount + 1
+                            candidates[candCount] = {
+                                startPos    = pos,
+                                endPos      = endPos,
+                                key         = e.key,
+                                keyLen      = e.keyLen,
+                                replacement = e.rep,
+                            }
+                        end
                     end
                 end
             end
-
-            if ok then
-                table.insert(matches, {
-                    startPos    = startPos,
-                    endPos      = endPos,
-                    replacement = outLowerMap[key]
-                })
-            end
-
-            pos = endPos + 1
         end
+        prevIsAlnum = isAlphanumeric(b1)
     end
 
-    if table.getn(matches) == 0 then
+    if candCount == 0 then
         return nil
     end
 
-    table.sort(matches, function(a, b) return a.startPos < b.startPos end)
+    if candCount > 1 then
+        tsort(candidates, CompareOutCandidatePriority)
+    end
+    local matches = {}
+    local matchCount = 0
+    local lastAcceptedKey = nil
+    local lastAcceptedEnd = 0
+    for ci = 1, candCount do
+        local c = candidates[ci]
+        if not (c.key == lastAcceptedKey and c.startPos <= lastAcceptedEnd) then
+            local ok = true
+            for mi = 1, matchCount do
+                local m = matches[mi]
+                if c.startPos <= m.endPos and c.endPos >= m.startPos then
+                    ok = false
+                    break
+                end
+            end
+            if ok then
+                lastAcceptedKey = c.key
+                lastAcceptedEnd = c.endPos
+                matchCount = matchCount + 1
+                matches[matchCount] = c
+            end
+        end
+    end
+
+    if matchCount > 1 then
+        tsort(matches, CompareOutMatchStartPos)
+    end
 
     local parts = {}
+    local partCount = 0
     local lastEnd = 0
-    for _, m in ipairs(matches) do
+    for i = 1, matchCount do
+        local m = matches[i]
         if m.startPos > lastEnd + 1 then
-            table.insert(parts, string.sub(text, lastEnd + 1, m.startPos - 1))
+            partCount = partCount + 1
+            parts[partCount] = strsub(text, lastEnd + 1, m.startPos - 1)
         end
-        table.insert(parts, m.replacement)
+        partCount = partCount + 1
+        parts[partCount] = m.replacement
         lastEnd = m.endPos
     end
     if lastEnd < textLen then
-        table.insert(parts, string.sub(text, lastEnd + 1))
+        partCount = partCount + 1
+        parts[partCount] = strsub(text, lastEnd + 1)
     end
 
-    return table.concat(parts, "")
+    return tconcat(parts, "")
 end
 
 function WoWTranslate_GetOutGlossaryCount()

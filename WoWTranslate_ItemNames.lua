@@ -8,6 +8,13 @@
 WoWTranslateItemNames = WoWTranslateItemNames or {}
 
 local MAX_ENTRIES = 15000
+local strbyte = string.byte
+local strsub  = string.sub
+local strlen  = string.len
+local tinsert = table.insert
+local tgetn   = table.getn
+local tsort   = table.sort
+local tconcat = table.concat
 
 -- Always read the global at call time: SavedVariables are restored after this
 -- file runs and replace the global table.
@@ -79,26 +86,42 @@ end
 -- Only names of at least MIN_NAME_BYTES bytes (4 Chinese characters) are used: 2 and 3
 -- character names are ordinary words too often (命运 = fate, 背叛者 = traitor).
 local MIN_NAME_BYTES = 12
-local index = nil     -- first character (3 bytes) -> list of names, longest first
+local index = nil     -- integer first-codepoint (b1*65536 + b2*256 + b3) -> sorted entry list
 local indexSource = nil
+
+local function CompareItemBucketEntry(a, b)
+    if a.nlen ~= b.nlen then return a.nlen > b.nlen end
+    return a.name < b.name
+end
 
 local function BuildIndex()
     index = {}
     indexSource = WoWTranslate_ItemZH
-    for name in pairs(indexSource) do
-        if string.len(name) >= MIN_NAME_BYTES then
-            local key = string.sub(name, 1, 3)
-            local bucket = index[key]
-            if not bucket then bucket = {}; index[key] = bucket end
-            table.insert(bucket, name)
+    for name, engName in pairs(indexSource) do
+        local nlen = strlen(name)
+        if nlen >= MIN_NAME_BYTES then
+            local b1 = strbyte(name, 1)
+            if b1 and b1 >= 228 and b1 <= 233 then
+                local b2 = strbyte(name, 2) or 0
+                local b3 = strbyte(name, 3) or 0
+                local bKey = (b1 * 65536) + (b2 * 256) + b3
+                local bucket = index[bKey]
+                if not bucket then bucket = {}; index[bKey] = bucket end
+                tinsert(bucket, {
+                    name     = name,
+                    nlen     = nlen,
+                    b4       = strbyte(name, 4),
+                    lastByte = strbyte(name, nlen),
+                    rep      = engName,
+                })
+            end
         end
     end
     for _, bucket in pairs(index) do
-        table.sort(bucket, function(a, b)
-            local la, lb = string.len(a), string.len(b)
-            if la ~= lb then return la > lb end
-            return a < b
-        end)
+        tsort(bucket, CompareItemBucketEntry)
+        local bn = tgetn(bucket)
+        bucket.n = bn
+        bucket.minLen = bucket[bn].nlen
     end
 end
 
@@ -108,37 +131,43 @@ end
 
 -- Finds known Chinese item names in text. Returns a list of
 -- { startPos, endPos, replacement, startsWide, endsWide } (non-overlapping, left to right),
--- or nil when there is none. Only used when translating into English.
--- Names that are also glossary keys are skipped: the curated glossary entry wins.
+-- or nil when there is none. Only used when translating into English (unless ignoreTargetLang).
+-- Names that are also glossary keys are skipped for EN: the curated glossary entry wins.
 function WoWTranslate_FindItemNames(text, ignoreTargetLang)
     if not text or not WoWTranslate_ItemZH then return nil end
     if not ignoreTargetLang and WoWTranslateDB and WoWTranslateDB.incomingToLang and WoWTranslateDB.incomingToLang ~= "en" then return nil end
     if index == nil or indexSource ~= WoWTranslate_ItemZH then BuildIndex() end
 
-    local len = string.len(text)
+    local len = strlen(text)
     if len < MIN_NAME_BYTES then return nil end
+    local maxStart = len - MIN_NAME_BYTES + 1
     local glossary = WoWTranslateGlossary
     local found = nil
     local pos = 1
-    while pos <= len do
-        local b = string.byte(text, pos)
-        if b >= 228 and b <= 233 then      -- lead byte of a CJK ideograph
+    while pos <= maxStart do
+        local b1 = strbyte(text, pos)
+        if b1 >= 228 and b1 <= 233 then      -- lead byte of a CJK ideograph
+            local b2 = strbyte(text, pos + 1) or 0
+            local b3 = strbyte(text, pos + 2) or 0
+            local bucket = index[(b1 * 65536) + (b2 * 256) + b3]
             local matched = false
-            local bucket = index[string.sub(text, pos, pos + 2)]
-            if bucket then
-                for i = 1, table.getn(bucket) do
-                    local name = bucket[i]
-                    local nlen = string.len(name)
-                    if string.sub(text, pos, pos + nlen - 1) == name and not (glossary and glossary[name]) then
-                        if not found then found = {} end
-                        table.insert(found, {
-                            startPos = pos, endPos = pos + nlen - 1,
-                            replacement = WoWTranslate_ItemZH[name],
-                            startsWide = true, endsWide = true
-                        })
-                        pos = pos + nlen
-                        matched = true
-                        break
+            if bucket and (len - pos + 1) >= bucket.minLen then
+                local b4 = strbyte(text, pos + 3)
+                for i = 1, bucket.n do
+                    local e = bucket[i]
+                    local endPos = pos + e.nlen - 1
+                    if endPos <= len and b4 == e.b4 and strbyte(text, endPos) == e.lastByte then
+                        if strsub(text, pos, endPos) == e.name and not (not ignoreTargetLang and glossary and glossary[e.name]) then
+                            if not found then found = {} end
+                            tinsert(found, {
+                                startPos = pos, endPos = endPos,
+                                replacement = e.rep,
+                                startsWide = true, endsWide = true
+                            })
+                            pos = endPos + 1
+                            matched = true
+                            break
+                        end
                     end
                 end
             end
@@ -155,16 +184,16 @@ function WoWTranslate_ReplaceItemNames(text)
     local found = WoWTranslate_FindItemNames(text)
     if not found then return nil end
     local parts, last = {}, 1
-    for i = 1, table.getn(found) do
+    for i = 1, tgetn(found) do
         local m = found[i]
-        if m.startPos > last then table.insert(parts, string.sub(text, last, m.startPos - 1)) end
-        local prevByte = m.startPos > 1 and string.byte(text, m.startPos - 1) or nil
-        if IsAsciiAlnum(prevByte) then table.insert(parts, " ") end
-        table.insert(parts, m.replacement)
-        local nextByte = string.byte(text, m.endPos + 1)
-        if IsAsciiAlnum(nextByte) then table.insert(parts, " ") end
+        if m.startPos > last then tinsert(parts, strsub(text, last, m.startPos - 1)) end
+        local prevByte = m.startPos > 1 and strbyte(text, m.startPos - 1) or nil
+        if IsAsciiAlnum(prevByte) then tinsert(parts, " ") end
+        tinsert(parts, m.replacement)
+        local nextByte = strbyte(text, m.endPos + 1)
+        if IsAsciiAlnum(nextByte) then tinsert(parts, " ") end
         last = m.endPos + 1
     end
-    if last <= string.len(text) then table.insert(parts, string.sub(text, last)) end
-    return table.concat(parts, "")
+    if last <= strlen(text) then tinsert(parts, strsub(text, last)) end
+    return tconcat(parts, "")
 end

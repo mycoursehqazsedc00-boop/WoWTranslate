@@ -112,6 +112,17 @@ function WoWTranslate_RegisterCallback(eventName, fn)
     return true
 end
 
+function WoWTranslate_UnregisterCallback(eventName, fn)
+    if eventName ~= "ON_TRANSLATED" or type(fn) ~= "function" then return false end
+    for i = table.getn(translationCallbacks), 1, -1 do
+        if translationCallbacks[i] == fn then
+            table.remove(translationCallbacks, i)
+            return true
+        end
+    end
+    return false
+end
+
 local function FireOnTranslated(key, translation)
     if firingTranslationCallbacks then return end
     local count = table.getn(translationCallbacks)
@@ -127,8 +138,15 @@ local function FireOnTranslated(key, translation)
         rawText = string.sub(key, sepPos + 1)
     end
     firingTranslationCallbacks = true
+    -- Snapshot callback list so unregistering inside a callback never skips or calls nil
+    local snap = {}
     for i = 1, count do
-        pcall(translationCallbacks[i], rawText, translation, targetLang)
+        snap[i] = translationCallbacks[i]
+    end
+    for i = 1, count do
+        if snap[i] then
+            pcall(snap[i], rawText, translation, targetLang)
+        end
     end
     firingTranslationCallbacks = false
 end

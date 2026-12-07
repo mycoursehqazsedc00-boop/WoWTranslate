@@ -66,9 +66,7 @@ end
 -- Check if DLL is loaded and responding
 function WoWTranslate_API.CheckDLL()
     if UnitXP then
-        local success, result = pcall(function()
-            return UnitXP("WoWTranslate", "ping")
-        end)
+        local success, result = pcall(UnitXP, "WoWTranslate", "ping")
         if success and result == "pong" then
             dllAvailable = true
             return true
@@ -127,6 +125,37 @@ function WoWTranslate_API.Translate(text, callback, fromLang, priority)
         return false, "empty"
     end
 
+    fromLang = fromLang or "zh"
+    local toLang = WoWTranslateDB and WoWTranslateDB.incomingToLang or "en"
+    local dedupKey = fromLang .. "\2" .. toLang .. "\2" .. text
+
+    -- Deduplicate BEFORE checking queue capacity: attaching a callback to an already
+    -- in-flight request for the same (fromLang, toLang, text) costs 0 DLL slots.
+    local existingId = pendingTexts[dedupKey]
+    if existingId then
+        local existingReq = pendingRequests[existingId]
+        if existingReq and callback then
+            if existingReq.callback ~= callback then
+                if not existingReq.extraCallbacks then
+                    existingReq.extraCallbacks = { callback }
+                else
+                    local dup = false
+                    for i = 1, table.getn(existingReq.extraCallbacks) do
+                        if existingReq.extraCallbacks[i] == callback then
+                            dup = true
+                            break
+                        end
+                    end
+                    if not dup then
+                        table.insert(existingReq.extraCallbacks, callback)
+                    end
+                end
+            end
+            return true, "dedup_attached"
+        end
+        return false, "dedup"
+    end
+
     -- Silently skip when the DLL queue is already full (or reserved for higher priority).
     -- Excess requests would be dropped by the DLL internally, leaving Lua-side
     -- pendingRequests entries that only time out after 30s, degrading the DLL state.
@@ -140,13 +169,6 @@ function WoWTranslate_API.Translate(text, callback, fromLang, priority)
         return false, "rate_limited"
     end
 
-    -- Deduplicate: the same chat message fires in every chat frame at once, producing
-    -- 4-5 identical requests before any result is cached.  Only the first needs to go
-    -- to the DLL; the rest will get a cache hit when the first callback completes.
-    if pendingTexts[text] then
-        return false, "dedup"
-    end
-
     -- Generate unique request ID
     requestCounter = requestCounter + 1
     local requestId = tostring(requestCounter)
@@ -155,21 +177,18 @@ function WoWTranslate_API.Translate(text, callback, fromLang, priority)
     pendingRequests[requestId] = {
         callback = callback,
         text = text,
+        dedupKey = dedupKey,
         timestamp = GetTime(),
         isOutgoing = false
     }
-    pendingTexts[text] = requestId
+    pendingTexts[dedupKey] = requestId
 
     -- Send request to DLL with caller-detected source language
-    fromLang = fromLang or "zh"
-    local toLang = WoWTranslateDB and WoWTranslateDB.incomingToLang or "en"
-    local success, err = pcall(function()
-        UnitXP("WoWTranslate", "translate_async", requestId, text, fromLang, toLang)
-    end)
+    local success, err = pcall(UnitXP, "WoWTranslate", "translate_async", requestId, text, fromLang, toLang)
 
     if not success then
         pendingRequests[requestId] = nil
-        pendingTexts[text] = nil
+        pendingTexts[dedupKey] = nil
         if callback then
             callback(nil, "DLL call failed: " .. tostring(err))
         end
@@ -210,9 +229,7 @@ end
 local function PollTranslations()
     if dllAvailable then
         for _ = 1, MAX_PENDING do
-            local success, result = pcall(function()
-                return UnitXP("WoWTranslate", "poll")
-            end)
+            local success, result = pcall(UnitXP, "WoWTranslate", "poll")
 
             if not success then
                 -- UnitXP call itself threw — DLL is gone or broken; fall through to timeout cleanup
@@ -229,48 +246,64 @@ local function PollTranslations()
             if requestId and pendingRequests[requestId] then
                 local req = pendingRequests[requestId]
                 pendingRequests[requestId] = nil
-                if not req.isOutgoing then
-                    pendingTexts[req.text] = nil
+                if not req.isOutgoing and req.dedupKey then
+                    pendingTexts[req.dedupKey] = nil
                 end
                 OnRequestCompleted()
 
-                if req.callback then
-                    -- pcall prevents a callback error from disabling the pollFrame OnUpdate.
-                    -- Capture errors so /wt status can surface them for diagnosis.
-                    local _cbOk, _cbErr
-                    if err and err ~= "" then
-                        if err == "rate limited" then
-                            -- DLL confirmed HTTP 429: back off immediately on first hit.
+                local hasErr = (err and err ~= "")
+                if hasErr then
+                    if err == "rate limited" then
+                        -- DLL confirmed HTTP 429: back off immediately on first hit.
+                        rateLimitedUntil     = GetTime() + rateLimitBackoff
+                        rateLimitBackoff     = math.min(rateLimitBackoff * 2, 300)
+                        consecutiveApiErrors = 0
+                    elseif err == "API error" then
+                        -- Generic parse failure: could be an undetected rate-limit
+                        -- variant or a content-policy block.  Back off after
+                        -- BACKOFF_TRIGGER consecutive hits as a safety net.
+                        consecutiveApiErrors = consecutiveApiErrors + 1
+                        if consecutiveApiErrors >= BACKOFF_TRIGGER then
                             rateLimitedUntil     = GetTime() + rateLimitBackoff
                             rateLimitBackoff     = math.min(rateLimitBackoff * 2, 300)
                             consecutiveApiErrors = 0
-                        elseif err == "API error" then
-                            -- Generic parse failure: could be an undetected rate-limit
-                            -- variant or a content-policy block.  Back off after
-                            -- BACKOFF_TRIGGER consecutive hits as a safety net.
-                            consecutiveApiErrors = consecutiveApiErrors + 1
-                            if consecutiveApiErrors >= BACKOFF_TRIGGER then
-                                rateLimitedUntil     = GetTime() + rateLimitBackoff
-                                rateLimitBackoff     = math.min(rateLimitBackoff * 2, 300)
-                                consecutiveApiErrors = 0
-                            end
-                        else
-                            -- "network error", "timeout", etc. — transient, don't count.
-                            consecutiveApiErrors = 0
                         end
+                    else
+                        -- "network error", "timeout", etc. — transient, don't count.
+                        consecutiveApiErrors = 0
+                    end
+                else
+                    -- Successful response: reset everything.
+                    consecutiveApiErrors = 0
+                    rateLimitBackoff     = 15
+                    -- Google Translate sometimes inserts a space after an apostrophe
+                    -- when translating from languages that have no contractions (e.g. Chinese),
+                    -- producing "doesn' t" or "won'  t".  Strip the extra space(s).
+                    translation = string.gsub(translation, "'%s+(%a)", "'%1")
+                end
+
+                if req.callback then
+                    local _cbOk, _cbErr
+                    if hasErr then
                         _cbOk, _cbErr = pcall(req.callback, nil, err)
                     else
-                        -- Successful response: reset everything.
-                        consecutiveApiErrors = 0
-                        rateLimitBackoff     = 15
-                        -- Google Translate sometimes inserts a space after an apostrophe
-                        -- when translating from languages that have no contractions (e.g. Chinese),
-                        -- producing "doesn' t" or "won'  t".  Strip the extra space(s).
-                        translation = string.gsub(translation, "'%s+(%a)", "'%1")
                         _cbOk, _cbErr = pcall(req.callback, translation, nil)
                     end
                     if not _cbOk then
                         lastCallbackError = tostring(_cbErr)
+                    end
+                end
+                if req.extraCallbacks then
+                    for ci = 1, table.getn(req.extraCallbacks) do
+                        local _cbOk, _cbErr
+                        if hasErr then
+                            _cbOk, _cbErr = pcall(req.extraCallbacks[ci], nil, err)
+                        else
+                            _cbOk, _cbErr = pcall(req.extraCallbacks[ci], translation, nil)
+                        end
+                        if not _cbOk then
+                            lastCallbackError = tostring(_cbErr)
+                        end
                     end
                 end
             end
@@ -284,13 +317,19 @@ local function PollTranslations()
     for id, req in pairs(pendingRequests) do
         if now - req.timestamp > REQUEST_TIMEOUT then
             pendingRequests[id] = nil
-            if not req.isOutgoing then
-                pendingTexts[req.text] = nil
+            if not req.isOutgoing and req.dedupKey then
+                pendingTexts[req.dedupKey] = nil
             end
             OnRequestCompleted()
             if req.callback then
                 if not timedOutCallbacks then timedOutCallbacks = {} end
                 table.insert(timedOutCallbacks, req.callback)
+            end
+            if req.extraCallbacks then
+                if not timedOutCallbacks then timedOutCallbacks = {} end
+                for ci = 1, table.getn(req.extraCallbacks) do
+                    table.insert(timedOutCallbacks, req.extraCallbacks[ci])
+                end
             end
         end
     end
@@ -389,9 +428,7 @@ function WoWTranslate_API.TranslateOutgoing(text, callback)
     -- Send request to DLL with configurable language direction
     local fromLang = WoWTranslateDB and WoWTranslateDB.outgoingFromLang or "en"
     local toLang = WoWTranslateDB and WoWTranslateDB.outgoingToLang or "zh"
-    local success, err = pcall(function()
-        UnitXP("WoWTranslate", "translate_async", requestId, text, fromLang, toLang)
-    end)
+    local success, err = pcall(UnitXP, "WoWTranslate", "translate_async", requestId, text, fromLang, toLang)
 
     if not success then
         pendingRequests[requestId] = nil
@@ -429,13 +466,9 @@ end
 -- DEBUG FUNCTIONS
 -- ============================================================================
 
--- Get pending request count
+-- Get pending request count (O(1) via maintained counter)
 function WoWTranslate_API.GetPendingCount()
-    local count = 0
-    for _ in pairs(pendingRequests) do
-        count = count + 1
-    end
-    return count
+    return activePendingCount
 end
 
 -- Get last error thrown by a callback (nil if no error yet)
@@ -449,6 +482,11 @@ function WoWTranslate_API.ClearPending()
     for id, req in pairs(pendingRequests) do
         if req.callback then
             table.insert(callbacks, req.callback)
+        end
+        if req.extraCallbacks then
+            for ci = 1, table.getn(req.extraCallbacks) do
+                table.insert(callbacks, req.extraCallbacks[ci])
+            end
         end
         pendingRequests[id] = nil
     end

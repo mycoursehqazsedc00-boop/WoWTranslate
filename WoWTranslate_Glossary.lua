@@ -207,7 +207,6 @@ WoWTranslateGlossary["bfd"] = "Blackfathom Deeps"
 
 -- TBC/Custom Server Dungeons (TurtleWoW)
 WoWTranslateGlossary["时光之穴"] = "Black Morass"
-WoWTranslateGlossary["黑色沼泽"] = "Black Morass"
 WoWTranslateGlossary["KLZ"] = "Karazhan"
 WoWTranslateGlossary["klz"] = "Karazhan"
 WoWTranslateGlossary["KLZ墓穴"] = "Karazhan Crypts"
@@ -699,7 +698,6 @@ WoWTranslateGlossary["火抗药"] = "Fire Resist Potion"
 WoWTranslateGlossary["暗抗药"] = "Shadow Resist Potion"
 WoWTranslateGlossary["自然抗"] = "Nature Resist"
 WoWTranslateGlossary["火焰之油"] = "Fire Oil"
-WoWTranslateGlossary["附魔"] = "Enchant"
 WoWTranslateGlossary["宝石"] = "Gem"
 
 -- ============================================================================
@@ -1010,7 +1008,6 @@ WoWTranslateGlossary["求购"] = "WTB (Buying)"
 WoWTranslateGlossary["分解"] = "Disenchant"
 WoWTranslateGlossary["队长分配"] = "Master Looter"
 WoWTranslateGlossary["自由拾取"] = "Free for All (loot)"
-WoWTranslateGlossary["副本"] = "Dungeon/Instance"
 
 -- ============================================================================
 -- CHAT SLANG (additional entries)
@@ -1038,12 +1035,8 @@ WoWTranslateGlossary["祝你好运"] = "Good luck"
 -- ============================================================================
 -- HEALER SLANG (奶 system — 奶 = milk, used for healing/healers)
 -- ============================================================================
--- Class-specific healer specs
+-- Class-specific healer specs (奶德/奶骑/奶萨/奶牧 defined in class sections above)
 WoWTranslateGlossary["奶妈"] = "Healer"            -- literal: "milk mommy"
-WoWTranslateGlossary["奶德"] = "Resto Druid"       -- milk druid
-WoWTranslateGlossary["奶骑"] = "Holy Paladin"      -- milk paladin
-WoWTranslateGlossary["奶萨"] = "Resto Shaman"      -- milk shaman
-WoWTranslateGlossary["奶牧"] = "Holy Priest"       -- milk priest
 WoWTranslateGlossary["奶龙"] = "Aug Evoker"        -- milk aug (Augmentation Evoker)
 WoWTranslateGlossary["奶我"] = "Heal me"           -- literal: "milk me"
 -- 奶 as a standalone verb/noun (heal/heals). Compound terms above are longer and
@@ -1209,7 +1202,8 @@ WoWTranslateGlossary["黑龙妹"]             = "Onyxia"
 WoWTranslateGlossary["黑龙MM"]             = "Onyxia"
 WoWTranslateGlossary["黑龙姐"]             = "Onyxia"
 WoWTranslateGlossary["怒焰"]               = "Ragefire Chasm"
-WoWTranslateGlossary["十字军"]             = "Scarlet Crusade Quarter"
+WoWTranslateGlossary["十字军"]             = "Crusader"
+WoWTranslateGlossary["十字军广场"]         = "Scarlet Crusade Quarter"
 WoWTranslateGlossary["TLXY"]               = "Scholomance"
 WoWTranslateGlossary["STDK"]               = "Stratholme (Undead side)"
 WoWTranslateGlossary["ODM"]                = "Uldaman"
@@ -1295,18 +1289,13 @@ WoWTranslateGlossary["小鬼"]               = "Imp"
 WoWTranslateGlossary["卫士"]               = "Felguard"
 WoWTranslateGlossary["魅魔"]               = "Succubus"
 WoWTranslateGlossary["宠物"]               = "pet"
--- Pinyin abbreviations used on CN servers
+-- Pinyin abbreviations used on CN servers (NQ/ND/FZ/KBZ/WQZ defined in class sections above)
 WoWTranslateGlossary["DK"]                 = "Death Knight"
-WoWTranslateGlossary["NQ"]                 = "Holy Paladin"
 WoWTranslateGlossary["NS"]                 = "Resto Shaman"
-WoWTranslateGlossary["ND"]                 = "Resto Druid"
-WoWTranslateGlossary["FZ"]                 = "Prot Warrior"
 WoWTranslateGlossary["FJ"]                 = "Prot Paladin"
 WoWTranslateGlossary["ZQS"]                = "Enhancement Shaman"
 WoWTranslateGlossary["YSS"]                = "Elemental Shaman"
 WoWTranslateGlossary["HSS"]                = "Resto Shaman"
-WoWTranslateGlossary["KBZ"]                = "Fury Warrior"
-WoWTranslateGlossary["WQZ"]                = "Arms Warrior"
 WoWTranslateGlossary["CJQ"]                = "Retribution Paladin"
 WoWTranslateGlossary["DLY"]                = "Druid"
 
@@ -1601,10 +1590,9 @@ WoWTranslateGlossary["副本"] = "Dungeon"
 WoWTranslateGlossary["ZB"] = "Gear"        -- 装备 ZhuāngBèi
 WoWTranslateGlossary["zb"] = "Gear"
 WoWTranslateGlossary["装备"] = "Gear"
--- LFG
+-- LFG (求组 defined above)
 WoWTranslateGlossary["QZ"] = "LFG"         -- 求组 QiúZǔ
 WoWTranslateGlossary["qz"] = "LFG"
-WoWTranslateGlossary["求组"] = "LFG"
 -- Mage Portal / Open the portal
 WoWTranslateGlossary["KM"] = "Mage Portal" -- 开门 KāiMén
 WoWTranslateGlossary["km"] = "Mage Portal"
@@ -1762,8 +1750,641 @@ WoWTranslateGlossary["XY Tuan"] = "SR run (make-a-wish raid)"
 WoWTranslateGlossary["Xuyuan tuan"] = "SR run (make-a-wish raid)"
 
 -- ============================================================================
+-- VANILLA / CLASSIC / ANNIVERSARY / TURTLE WOW COMMUNITY EXPANSION
+-- ============================================================================
+-- Turtle WoW community callouts & nicknames
+WoWTranslateGlossary["XT"] = "Bear Tank"
+WoWTranslateGlossary["能拉"] = "can summon"
+WoWTranslateGlossary["本地"] = "nearby"
+WoWTranslateGlossary["XY团"] = "Wish Run (SR)"
+WoWTranslateGlossary["H翡翠"] = "Emerald Sanctum"
+WoWTranslateGlossary["母猴"] = "Timbermaw Hold"
+WoWTranslateGlossary["小树林"] = "Crescent Grove"
+WoWTranslateGlossary["菜市场"] = "Hateforge Quarry"
+
+-- Group comps, LFM & instance mechanics
+WoWTranslateGlossary["菜刀队"] = "Melee Cleave group"
+WoWTranslateGlossary["法刀队"] = "Spell Cleave group"
+WoWTranslateGlossary["爆本了"] = "instance locked (5/hr cap)"
+WoWTranslateGlossary["爆本"] = "instance lockout"
+WoWTranslateGlossary["卡视角"] = "line of sight (LoS)"
+WoWTranslateGlossary["跳怪"] = "skip mobs"
+WoWTranslateGlossary["卡脱战"] = "drop combat"
+WoWTranslateGlossary["黑CD"] = "ruined raid ID"
+WoWTranslateGlossary["染CD"] = "saved to raid ID"
+WoWTranslateGlossary["重置副本"] = "reset instance"
+WoWTranslateGlossary["清小怪"] = "clear trash"
+WoWTranslateGlossary["聚怪"] = "stack mobs"
+WoWTranslateGlossary["三大本"] = "Pre-raid dungeons (Strat/Scholo/UBRS)"
+WoWTranslateGlossary["三大毕业"] = "Pre-raid BiS"
+WoWTranslateGlossary["蓝绿装"] = "blues and greens"
+WoWTranslateGlossary["完美贡品"] = "DM Tribute run"
+WoWTranslateGlossary["厄运贡品"] = "DM Tribute"
+WoWTranslateGlossary["共享任务"] = "share quest"
+WoWTranslateGlossary["交任务"] = "turn in quest"
+WoWTranslateGlossary["接任务"] = "pick up quest"
+WoWTranslateGlossary["带小号"] = "boost alt"
+WoWTranslateGlossary["一拖四"] = "1 carry 4"
+
+-- Combat tactics & class spells
+WoWTranslateGlossary["破甲"] = "Sunder Armor"
+WoWTranslateGlossary["冰箱"] = "Ice Block"
+WoWTranslateGlossary["破釜沉舟"] = "Last Stand"
+WoWTranslateGlossary["破釜"] = "Last Stand"
+WoWTranslateGlossary["鲁莽"] = "Recklessness"
+WoWTranslateGlossary["精灵火"] = "Faerie Fire"
+WoWTranslateGlossary["风怒图腾"] = "Windfury Totem"
+WoWTranslateGlossary["风怒"] = "Windfury"
+WoWTranslateGlossary["图腾"] = "Totem"
+WoWTranslateGlossary["宁静"] = "Tranquility"
+WoWTranslateGlossary["回春"] = "Rejuvenation"
+WoWTranslateGlossary["圣疗"] = "Lay on Hands"
+WoWTranslateGlossary["清仇恨"] = "drop threat"
+WoWTranslateGlossary["稳仇恨"] = "hold threat"
+WoWTranslateGlossary["冰环"] = "Frost Nova"
+WoWTranslateGlossary["疾跑"] = "Sprint"
+WoWTranslateGlossary["闪现"] = "Blink"
+WoWTranslateGlossary["偷袭"] = "Cheap Shot"
+WoWTranslateGlossary["肾击"] = "Kidney Shot"
+WoWTranslateGlossary["伏击"] = "Ambush"
+WoWTranslateGlossary["背刺"] = "Backstab"
+WoWTranslateGlossary["斩杀"] = "Execute"
+WoWTranslateGlossary["群嘲"] = "AoE Taunt"
+WoWTranslateGlossary["顺劈"] = "Cleave"
+
+-- Iconic Classic items, weapons & mounts
+WoWTranslateGlossary["耐泪"] = "Neltharion's Tear"
+WoWTranslateGlossary["龙牙饰物"] = "Drake Fang Talisman"
+WoWTranslateGlossary["龙牙"] = "Drake Fang Talisman"
+WoWTranslateGlossary["恢复宝石"] = "Rejuvenating Gem"
+WoWTranslateGlossary["米锤"] = "Might of Menethil"
+WoWTranslateGlossary["左脸"] = "Left Binding (Thunderfury)"
+WoWTranslateGlossary["右脸"] = "Right Binding (Thunderfury)"
+WoWTranslateGlossary["半脸"] = "Thunderfury Binding"
+WoWTranslateGlossary["风脸"] = "Thunderfury Binding"
+WoWTranslateGlossary["黑手饰物"] = "Blackhand's Breadth"
+WoWTranslateGlossary["正义之手"] = "Hand of Justice"
+WoWTranslateGlossary["赞达拉英雄护符"] = "Zandalarian Hero Charm"
+WoWTranslateGlossary["碧空之歌"] = "Azuresong Mageblade"
+WoWTranslateGlossary["碧空"] = "Azuresong Mageblade"
+WoWTranslateGlossary["统御法杖"] = "Staff of Dominance"
+WoWTranslateGlossary["统御"] = "Staff of Dominance"
+WoWTranslateGlossary["祈福"] = "Benediction"
+WoWTranslateGlossary["咒逐"] = "Anathema"
+WoWTranslateGlossary["史诗弓"] = "Rhok'delar"
+WoWTranslateGlossary["DK马"] = "Deathcharger's Reins"
+WoWTranslateGlossary["黑虫子"] = "Black Qiraji Battle Tank"
+
+-- World buffs, consumables, professions & enchants
+WoWTranslateGlossary["双采"] = "Mining & Herbalism"
+WoWTranslateGlossary["采药"] = "Herbalism"
+WoWTranslateGlossary["附魔十字军"] = "Enchant Crusader"
+WoWTranslateGlossary["超能合剂"] = "Flask of Supreme Power"
+WoWTranslateGlossary["精炼智慧"] = "Flask of Distilled Wisdom"
+WoWTranslateGlossary["化石合剂"] = "Flask of Petrification"
+WoWTranslateGlossary["自由行动"] = "Free Action Potion"
+WoWTranslateGlossary["有限无敌"] = "Limited Invulnerability Potion"
+WoWTranslateGlossary["猫鼬药剂"] = "Elixir of the Mongoose"
+WoWTranslateGlossary["强效火焰防护"] = "Greater Fire Protection Potion"
+WoWTranslateGlossary["世界祝福"] = "World Buffs"
+WoWTranslateGlossary["酋长的祝福"] = "Warchief's Blessing"
+WoWTranslateGlossary["赞达拉之魂"] = "Spirit of Zandalar"
+WoWTranslateGlossary["轻歌花"] = "Songflower"
+WoWTranslateGlossary["哈卡岛"] = "Yojamba Isle (ZG Island)"
+
+-- Social, economy, PvP & Hardcore
+WoWTranslateGlossary["打工仔"] = "GDKP carry"
+WoWTranslateGlossary["XDM"] = "bros"
+WoWTranslateGlossary["NB"] = "awesome"
+WoWTranslateGlossary["GZS"] = "gold sellers / bots"
+WoWTranslateGlossary["工具人"] = "utility bot"
+WoWTranslateGlossary["国家队"] = "premade group"
+WoWTranslateGlossary["野队"] = "PUG"
+WoWTranslateGlossary["秒排"] = "instant queue"
+WoWTranslateGlossary["守尸"] = "corpse camping"
+WoWTranslateGlossary["蹲尸"] = "corpse camping"
+WoWTranslateGlossary["红名"] = "hostile player"
+WoWTranslateGlossary["大元帅"] = "Grand Marshal"
+WoWTranslateGlossary["高督"] = "High Warlord"
+WoWTranslateGlossary["R14"] = "Rank 14"
+
+-- Classic boss nicknames & Naxx wings
+WoWTranslateGlossary["小红龙"] = "Vaelastrasz (BWL)"
+WoWTranslateGlossary["血色狗男女"] = "Mograine & Whitemane (SM Cath)"
+WoWTranslateGlossary["电男"] = "Thaddius (Naxx)"
+WoWTranslateGlossary["孢子男"] = "Loatheb (Naxx)"
+WoWTranslateGlossary["蜘蛛区"] = "Spider Wing (Naxx)"
+WoWTranslateGlossary["瘟疫区"] = "Plague Wing (Naxx)"
+WoWTranslateGlossary["军事区"] = "Military Wing (Naxx)"
+WoWTranslateGlossary["构造区"] = "Construct Wing (Naxx)"
+WoWTranslateGlossary["憎恶区"] = "Abomination Wing (Naxx)"
+
+-- Classic zones
+WoWTranslateGlossary["东瘟疫"] = "Eastern Plaguelands"
+WoWTranslateGlossary["西瘟疫"] = "Western Plaguelands"
+WoWTranslateGlossary["费伍德"] = "Felwood"
+WoWTranslateGlossary["暮色森林"] = "Duskwood"
+WoWTranslateGlossary["赤脊山"] = "Redridge Mountains"
+WoWTranslateGlossary["环形山"] = "Un'Goro Crater"
+WoWTranslateGlossary["凄凉之地"] = "Desolace"
+WoWTranslateGlossary["菲拉斯"] = "Feralas"
+WoWTranslateGlossary["辛特兰"] = "Hinterlands"
+
+-- ============================================================================
+-- VANILLA / CLASSIC PVP & BATTLEGROUND GLOSSARY (WSG / AB / AV / World PvP)
+-- ============================================================================
+
+-- Warsong Gulch (WSG)
+WoWTranslateGlossary["扛旗"] = "carry flag (FC)"
+WoWTranslateGlossary["护旗"] = "escort FC"
+WoWTranslateGlossary["打旗"] = "kill EFC"
+WoWTranslateGlossary["交旗"] = "cap flag"
+WoWTranslateGlossary["拔旗"] = "pick up flag"
+WoWTranslateGlossary["中场"] = "midfield"
+WoWTranslateGlossary["旗室"] = "flag room"
+WoWTranslateGlossary["二楼"] = "balcony / 2nd floor"
+WoWTranslateGlossary["屋顶"] = "roof"
+WoWTranslateGlossary["堵门"] = "camp entrance"
+WoWTranslateGlossary["压家"] = "push enemy base"
+WoWTranslateGlossary["压墓地"] = "camp graveyard"
+
+-- Arathi Basin (AB)
+WoWTranslateGlossary["伐木场"] = "Lumber Mill (LM)"
+WoWTranslateGlossary["矿洞"] = "Gold Mine (GM)"
+WoWTranslateGlossary["兽栏"] = "Stables (ST)"
+WoWTranslateGlossary["开旗"] = "cap node"
+WoWTranslateGlossary["守点"] = "defend node"
+WoWTranslateGlossary["丢点"] = "lost node"
+WoWTranslateGlossary["偷点"] = "ninja cap"
+WoWTranslateGlossary["守旗"] = "defend flag"
+WoWTranslateGlossary["回防"] = "fall back to defend"
+WoWTranslateGlossary["压点"] = "push node"
+WoWTranslateGlossary["5点"] = "5-cap"
+WoWTranslateGlossary["告急"] = "incoming / need help"
+
+-- Alterac Valley (AV)
+WoWTranslateGlossary["大桥"] = "Bridge (AV)"
+WoWTranslateGlossary["石炉墓地"] = "Stonehearth GY"
+WoWTranslateGlossary["石炉"] = "Stonehearth (SH)"
+WoWTranslateGlossary["冰翼"] = "Icewing (IW)"
+WoWTranslateGlossary["丹巴达尔"] = "Dun Baldar (DB)"
+WoWTranslateGlossary["雷矛墓地"] = "Stormpike GY"
+WoWTranslateGlossary["雷矛"] = "Stormpike (SP)"
+WoWTranslateGlossary["霜狼墓地"] = "Frostwolf GY"
+WoWTranslateGlossary["霜狼"] = "Frostwolf (FW)"
+WoWTranslateGlossary["冰血墓地"] = "Iceblood GY"
+WoWTranslateGlossary["冰雪墓地"] = "Snowfall GY"
+WoWTranslateGlossary["冰血"] = "Iceblood (IB)"
+WoWTranslateGlossary["烧塔"] = "burn tower"
+WoWTranslateGlossary["开塔"] = "cap tower"
+WoWTranslateGlossary["哨塔"] = "tower / bunker"
+WoWTranslateGlossary["急救站"] = "Aid Station"
+WoWTranslateGlossary["中场对推"] = "mid turtle"
+WoWTranslateGlossary["对冲"] = "base race"
+WoWTranslateGlossary["坑洞战"] = "turtle match"
+WoWTranslateGlossary["交护甲"] = "turn in armor scraps"
+WoWTranslateGlossary["大德"] = "Ivus the Forest Lord"
+WoWTranslateGlossary["冰雪之王"] = "Lokholar the Ice Lord"
+WoWTranslateGlossary["范达尔"] = "Vanndar Stormpike"
+WoWTranslateGlossary["德雷克塔尔"] = "Drek'Thar"
+
+-- PvP Combat, World PvP, Trinkets & Engineering
+WoWTranslateGlossary["控奶"] = "CC healer"
+WoWTranslateGlossary["切奶"] = "switch to healer"
+WoWTranslateGlossary["贴奶"] = "stick on healer"
+WoWTranslateGlossary["卡柱子"] = "pillar LoS"
+WoWTranslateGlossary["交章"] = "used PvP trinket"
+WoWTranslateGlossary["无章"] = "no trinket"
+WoWTranslateGlossary["没章"] = "no trinket"
+WoWTranslateGlossary["徽章"] = "PvP trinket"
+WoWTranslateGlossary["递减"] = "diminishing returns (DR)"
+WoWTranslateGlossary["屠城"] = "city raid"
+WoWTranslateGlossary["反杀"] = "turnaround kill"
+WoWTranslateGlossary["残血"] = "low HP"
+WoWTranslateGlossary["丝血"] = "1 HP"
+WoWTranslateGlossary["大招"] = "major cooldown"
+WoWTranslateGlossary["交技能"] = "pop cooldowns"
+WoWTranslateGlossary["骗打断"] = "fake cast"
+WoWTranslateGlossary["骗反"] = "fake cast"
+WoWTranslateGlossary["工程手雷"] = "engineering grenade"
+WoWTranslateGlossary["铁皮手雷"] = "Iron Grenade"
+WoWTranslateGlossary["潮汐咒符"] = "Tidal Charm"
+WoWTranslateGlossary["地精火箭靴"] = "Goblin Rocket Boots"
+WoWTranslateGlossary["火箭靴"] = "Rocket Boots"
+WoWTranslateGlossary["暗影反射器"] = "Shadow Reflector"
+WoWTranslateGlossary["冰霜反射器"] = "Frost Reflector"
+WoWTranslateGlossary["火焰反射器"] = "Fire Reflector"
+
+-- ============================================================================
+-- VANILLA / CLASSIC FULL AUDIT EXPANSION (Bosses, Mechanics, Trade, GDKP, Turtle)
+-- ============================================================================
+
+-- Raid Boss Nicknames (MC / Ony / BWL / ZG / AQ20 / AQ40 / Naxx / World Bosses)
+WoWTranslateGlossary["嘉顿"] = "Baron Geddon (MC)"
+WoWTranslateGlossary["迦顿"] = "Baron Geddon (MC)"
+WoWTranslateGlossary["老狗"] = "Magmadar (MC)"
+WoWTranslateGlossary["黑龙妹妹"] = "Onyxia"
+WoWTranslateGlossary["黑龙公主"] = "Onyxia"
+WoWTranslateGlossary["老奈"] = "Nefarian (BWL)"
+WoWTranslateGlossary["多彩狗"] = "Chromaggus (BWL)"
+WoWTranslateGlossary["七狗"] = "Chromaggus (BWL)"
+WoWTranslateGlossary["虎王"] = "High Priest Thekal (ZG)"
+WoWTranslateGlossary["血领主"] = "Bloodlord Mandokir (ZG)"
+WoWTranslateGlossary["豹女"] = "High Priestess Arlokk (ZG)"
+WoWTranslateGlossary["蛇女"] = "High Priest Venoxis (ZG)"
+WoWTranslateGlossary["鱼王"] = "Gahz'ranka (ZG)"
+WoWTranslateGlossary["无疤者"] = "Ossirian the Unscarred (AQ20)"
+WoWTranslateGlossary["无疤"] = "Ossirian the Unscarred (AQ20)"
+WoWTranslateGlossary["奥斯里安"] = "Ossirian the Unscarred (AQ20)"
+WoWTranslateGlossary["哈霍兰"] = "Princess Huhuran (AQ40)"
+WoWTranslateGlossary["软泥"] = "Viscidus (AQ40)"
+WoWTranslateGlossary["三宝"] = "Bug Trio (AQ40)"
+WoWTranslateGlossary["斯克拉姆"] = "Prophet Skeram (AQ40)"
+WoWTranslateGlossary["帕维"] = "Patchwerk (Naxx)"
+WoWTranslateGlossary["小强"] = "Anub'Rekhan (Naxx)"
+WoWTranslateGlossary["黑女巫"] = "Grand Widow Faerlina (Naxx)"
+WoWTranslateGlossary["大蜘蛛"] = "Maexxna (Naxx)"
+WoWTranslateGlossary["收割者"] = "Gothik the Harvester (Naxx)"
+WoWTranslateGlossary["瘟疫使者"] = "Noth the Plaguebringer (Naxx)"
+WoWTranslateGlossary["诺斯"] = "Noth the Plaguebringer (Naxx)"
+WoWTranslateGlossary["希尔盖"] = "Heigan the Unclean (Naxx)"
+WoWTranslateGlossary["跳舞男"] = "Heigan the Unclean (Naxx)"
+WoWTranslateGlossary["狗王"] = "Gluth (Naxx)"
+WoWTranslateGlossary["四绿龙"] = "Dragons of Nightmare (World Boss)"
+WoWTranslateGlossary["翡翠四龙"] = "Dragons of Nightmare (World Boss)"
+
+-- Combat Mechanics, CC & Raid Callouts
+WoWTranslateGlossary["点名"] = "targeted by mechanic"
+WoWTranslateGlossary["分摊"] = "soak / split damage"
+WoWTranslateGlossary["解病"] = "cure disease"
+WoWTranslateGlossary["放慢"] = "slow DPS"
+WoWTranslateGlossary["慢打"] = "slow DPS"
+WoWTranslateGlossary["猛抽"] = "burn / max DPS"
+WoWTranslateGlossary["爆发"] = "burst / pop cooldowns"
+WoWTranslateGlossary["斩杀阶段"] = "execute phase (<20%)"
+WoWTranslateGlossary["破胆"] = "Intimidating Shout"
+WoWTranslateGlossary["羊一个"] = "sheep one"
+WoWTranslateGlossary["致盲"] = "Blind"
+WoWTranslateGlossary["凿击"] = "Gouge"
+WoWTranslateGlossary["冰霜新星"] = "Frost Nova"
+WoWTranslateGlossary["断条"] = "interrupt cast"
+WoWTranslateGlossary["地震术"] = "Earth Shock"
+WoWTranslateGlossary["背对人群"] = "face boss away from raid"
+WoWTranslateGlossary["贴墙"] = "hug the wall"
+WoWTranslateGlossary["卡墙角"] = "LoS around corner"
+WoWTranslateGlossary["躲AOE"] = "dodge AoE"
+WoWTranslateGlossary["转阶段"] = "phase transition"
+WoWTranslateGlossary["软狂暴"] = "soft enrage"
+WoWTranslateGlossary["吃喝"] = "eat and drink"
+WoWTranslateGlossary["喝水"] = "drink (mana)"
+WoWTranslateGlossary["起门"] = "summon portal / start summon"
+WoWTranslateGlossary["拉糖"] = "give Healthstone"
+WoWTranslateGlossary["发糖"] = "give Healthstone"
+WoWTranslateGlossary["绑灵魂石"] = "Soulstone"
+WoWTranslateGlossary["假死陷阱"] = "Feign Death + Trap"
+WoWTranslateGlossary["宁神"] = "Tranquilizing Shot"
+WoWTranslateGlossary["宁神射击"] = "Tranquilizing Shot"
+WoWTranslateGlossary["风筝小怪"] = "kite adds"
+WoWTranslateGlossary["拉一波"] = "big pull / AoE pull"
+WoWTranslateGlossary["一波流"] = "big pull / AoE pull"
+WoWTranslateGlossary["A怪"] = "AoE pull"
+WoWTranslateGlossary["毛伤害"] = "pad DPS"
+WoWTranslateGlossary["抢DPS"] = "parse / race DPS"
+WoWTranslateGlossary["OT了"] = "pulled aggro (OT)"
+WoWTranslateGlossary["倒T"] = "tank died"
+WoWTranslateGlossary["虚弱复活"] = "spirit rez (resurrection sickness)"
+WoWTranslateGlossary["原地复活"] = "rez in place"
+
+-- Consumables, Resistance Potions & Enchants
+WoWTranslateGlossary["黑暗符文"] = "Dark Rune"
+WoWTranslateGlossary["恶魔符文"] = "Demonic Rune"
+WoWTranslateGlossary["夜龙"] = "Night Dragon's Breath"
+WoWTranslateGlossary["夜龙之息"] = "Night Dragon's Breath"
+WoWTranslateGlossary["猫鼬"] = "Elixir of the Mongoose"
+WoWTranslateGlossary["巨人药剂"] = "Elixir of Giants"
+WoWTranslateGlossary["火酒"] = "Winterfall Firewater"
+WoWTranslateGlossary["冬泉火酒"] = "Winterfall Firewater"
+WoWTranslateGlossary["魂能"] = "Juju Power"
+WoWTranslateGlossary["魂能之力"] = "Juju Power"
+WoWTranslateGlossary["魂能之击"] = "Juju Might"
+WoWTranslateGlossary["大火抗"] = "Greater Fire Protection Potion (GFPP)"
+WoWTranslateGlossary["大自抗"] = "Greater Nature Protection Potion (GNPP)"
+WoWTranslateGlossary["大冰抗"] = "Greater Frost Protection Potion (GFrPP)"
+WoWTranslateGlossary["大暗抗"] = "Greater Shadow Protection Potion (GSPP)"
+WoWTranslateGlossary["大奥抗"] = "Greater Arcane Protection Potion (GAPP)"
+WoWTranslateGlossary["无敌药水"] = "Limited Invulnerability Potion (LIP)"
+WoWTranslateGlossary["滋补药剂"] = "Restorative Potion"
+WoWTranslateGlossary["强效奥法"] = "Greater Arcane Elixir"
+WoWTranslateGlossary["奥法药剂"] = "Greater Arcane Elixir"
+WoWTranslateGlossary["暗影之力"] = "Elixir of Shadow Power"
+WoWTranslateGlossary["屠魔药剂"] = "Elixir of Demonslaying"
+WoWTranslateGlossary["迅捷药水"] = "Swiftness Potion"
+WoWTranslateGlossary["隐形药水"] = "Invisibility Potion"
+WoWTranslateGlossary["次级隐形"] = "Lesser Invisibility Potion"
+WoWTranslateGlossary["灼热武器"] = "Fiery Weapon (enchant)"
+WoWTranslateGlossary["灼热"] = "Fiery Weapon (enchant)"
+WoWTranslateGlossary["冰寒"] = "Icy Chill (enchant)"
+WoWTranslateGlossary["生命偷取"] = "Lifestealing (enchant)"
+WoWTranslateGlossary["法伤"] = "Spell Power"
+WoWTranslateGlossary["30法伤"] = "+30 Spell Power"
+WoWTranslateGlossary["55治疗"] = "+55 Healing Power"
+WoWTranslateGlossary["22智力"] = "+22 Intellect"
+WoWTranslateGlossary["20精神"] = "+20 Spirit"
+WoWTranslateGlossary["15敏"] = "+15 Agility"
+WoWTranslateGlossary["25敏"] = "+25 Agility"
+WoWTranslateGlossary["全属性"] = "All Stats"
+WoWTranslateGlossary["4属性"] = "+4 All Stats"
+WoWTranslateGlossary["强效敏捷"] = "Greater Agility"
+WoWTranslateGlossary["腿部附魔"] = "leg enchant"
+WoWTranslateGlossary["头腿附魔"] = "head/leg enchant"
+WoWTranslateGlossary["肩部附魔"] = "shoulder enchant"
+WoWTranslateGlossary["祖格附魔"] = "ZG enchant"
+WoWTranslateGlossary["ZUG附魔"] = "ZG enchant"
+WoWTranslateGlossary["银色黎明附魔"] = "Argent Dawn shoulder enchant"
+
+-- Professions, Crafting Cooldowns, Portals & Trade
+WoWTranslateGlossary["代工费"] = "crafting fee / tip"
+WoWTranslateGlossary["手工费"] = "crafting fee / tip"
+WoWTranslateGlossary["自带材料"] = "your mats"
+WoWTranslateGlossary["包材料"] = "my mats included"
+WoWTranslateGlossary["点奥金"] = "Arcanite transmute"
+WoWTranslateGlossary["点水"] = "Undeath to Water transmute"
+WoWTranslateGlossary["点死灵"] = "Essence of Undeath transmute"
+WoWTranslateGlossary["点大地"] = "Earth transmute"
+WoWTranslateGlossary["洗月布"] = "Mooncloth cooldown"
+WoWTranslateGlossary["洗布"] = "Mooncloth cooldown"
+WoWTranslateGlossary["卖CD"] = "selling craft cooldown"
+WoWTranslateGlossary["收材料"] = "WTB mats"
+WoWTranslateGlossary["走拍卖"] = "via AH"
+WoWTranslateGlossary["货到付款"] = "COD (Cash on Delivery)"
+WoWTranslateGlossary["千金马"] = "epic mount (100%)"
+WoWTranslateGlossary["千G马"] = "epic mount (100%)"
+WoWTranslateGlossary["百金马"] = "60% mount"
+WoWTranslateGlossary["骑术"] = "riding skill"
+WoWTranslateGlossary["急救"] = "First Aid"
+WoWTranslateGlossary["烹饪"] = "Cooking"
+WoWTranslateGlossary["钓鱼"] = "Fishing"
+WoWTranslateGlossary["开箱子"] = "lockpicking"
+WoWTranslateGlossary["开锁"] = "lockpicking"
+WoWTranslateGlossary["做水"] = "conjure water"
+WoWTranslateGlossary["搓水"] = "conjure water"
+WoWTranslateGlossary["做面包"] = "conjure food"
+WoWTranslateGlossary["搓面包"] = "conjure food"
+WoWTranslateGlossary["大水"] = "Conjured Crystal Water"
+WoWTranslateGlossary["大面包"] = "Conjured Cinnamon Roll"
+WoWTranslateGlossary["暴风门"] = "Stormwind portal"
+WoWTranslateGlossary["达纳苏斯门"] = "Darnassus portal"
+WoWTranslateGlossary["奥格门"] = "Orgrimmar portal"
+WoWTranslateGlossary["幽暗门"] = "Undercity portal"
+WoWTranslateGlossary["雷霆崖门"] = "Thunder Bluff portal"
+
+-- GDKP, Loot, Raid Rules & Community Slang
+WoWTranslateGlossary["黑手"] = "bad loot luck"
+WoWTranslateGlossary["红手"] = "good loot luck"
+WoWTranslateGlossary["摸尸体"] = "loot the boss"
+WoWTranslateGlossary["摸奖"] = "roll for loot"
+WoWTranslateGlossary["烂尸体"] = "rot on corpse (unlooted)"
+WoWTranslateGlossary["顶价"] = "bid up / shill bid"
+WoWTranslateGlossary["梭哈"] = "all-in bid"
+WoWTranslateGlossary["补贴"] = "bonus cut / subsidy"
+WoWTranslateGlossary["补助"] = "bonus cut / subsidy"
+WoWTranslateGlossary["TN补"] = "tank & healer cut"
+WoWTranslateGlossary["T补"] = "tank cut"
+WoWTranslateGlossary["N补"] = "healer cut"
+WoWTranslateGlossary["DPS第一"] = "top DPS"
+WoWTranslateGlossary["分金"] = "split gold"
+WoWTranslateGlossary["罚金"] = "fine / penalty"
+WoWTranslateGlossary["罚款"] = "fine / penalty"
+WoWTranslateGlossary["毛会"] = "ninja / scam guild"
+WoWTranslateGlossary["黑G"] = "scam gold"
+WoWTranslateGlossary["黑装备"] = "ninja loot"
+WoWTranslateGlossary["修车"] = "repair gear"
+WoWTranslateGlossary["修理费"] = "repair cost"
+WoWTranslateGlossary["全通"] = "full clear"
+WoWTranslateGlossary["速推"] = "speed clear / fast run"
+WoWTranslateGlossary["坐牢"] = "wipefest / trapped in bad run"
+WoWTranslateGlossary["散团"] = "disband raid"
+WoWTranslateGlossary["重组"] = "re-form group"
+WoWTranslateGlossary["进本"] = "enter instance"
+WoWTranslateGlossary["退组"] = "leave group"
+WoWTranslateGlossary["离队"] = "leave group"
+WoWTranslateGlossary["跳车"] = "ditch / bail mid-run"
+WoWTranslateGlossary["包脸"] = "HR Thunderfury Bindings"
+WoWTranslateGlossary["包风脸"] = "HR Thunderfury Bindings"
+WoWTranslateGlossary["包橙锤"] = "HR Eye of Sulfuras"
+WoWTranslateGlossary["萨弗拉斯之眼"] = "Eye of Sulfuras"
+
+-- Leveling, Attunements, World Buffs & Open World
+WoWTranslateGlossary["坐车"] = "getting boosted"
+WoWTranslateGlossary["AA队"] = "AoE cleave group"
+WoWTranslateGlossary["门任务"] = "attunement quest"
+WoWTranslateGlossary["开门任务"] = "attunement quest"
+WoWTranslateGlossary["黑龙门"] = "Onyxia attunement"
+WoWTranslateGlossary["MC门"] = "MC attunement"
+WoWTranslateGlossary["BWL门"] = "BWL attunement"
+WoWTranslateGlossary["NAXX门"] = "Naxx attunement"
+WoWTranslateGlossary["刷声望"] = "farm reputation"
+WoWTranslateGlossary["交布"] = "cloth turn-in"
+WoWTranslateGlossary["捐布"] = "cloth turn-in"
+WoWTranslateGlossary["马戏团Buff"] = "Darkmoon Faire buff (DMF)"
+WoWTranslateGlossary["存Buff"] = "boon / save world buffs"
+WoWTranslateGlossary["炸Buff"] = "dispel / grief world buffs"
+WoWTranslateGlossary["飞点"] = "flight path (FP)"
+WoWTranslateGlossary["鸟点"] = "flight path (FP)"
+WoWTranslateGlossary["开鸟点"] = "get flight path"
+WoWTranslateGlossary["炉石"] = "Hearthstone"
+WoWTranslateGlossary["绑炉石"] = "set Hearthstone"
+WoWTranslateGlossary["位面"] = "layer"
+WoWTranslateGlossary["换位面"] = "switch layer"
+WoWTranslateGlossary["求位面"] = "LF layer invite"
+WoWTranslateGlossary["集合石"] = "Meeting Stone"
+WoWTranslateGlossary["复活点"] = "graveyard / spirit healer"
+WoWTranslateGlossary["装备红了"] = "gear is broken"
+WoWTranslateGlossary["修装备"] = "repair gear"
+WoWTranslateGlossary["找任务"] = "looking for quest"
+WoWTranslateGlossary["护送任务"] = "escort quest"
+
+-- Turtle WoW, Hardcore (HC) & Missing Classic Zones / Towns
+WoWTranslateGlossary["龟速"] = "Slow & Steady (Turtle WoW)"
+WoWTranslateGlossary["慢速"] = "Slow & Steady (Turtle WoW)"
+WoWTranslateGlossary["一命"] = "Hardcore (1-life)"
+WoWTranslateGlossary["吃席"] = "RIP / died (HC)"
+WoWTranslateGlossary["嘎了"] = "died / RIP"
+WoWTranslateGlossary["帐篷"] = "Tent (rested XP)"
+WoWTranslateGlossary["搭帐篷"] = "drop a tent"
+WoWTranslateGlossary["双倍经验"] = "rested XP (2x XP)"
+WoWTranslateGlossary["龟币"] = "Turtle Tokens"
+WoWTranslateGlossary["幻化"] = "Transmog"
+WoWTranslateGlossary["跨阵营"] = "cross-faction"
+WoWTranslateGlossary["双天赋"] = "Dual Spec"
+WoWTranslateGlossary["棘齿城"] = "Ratchet"
+WoWTranslateGlossary["永望镇"] = "Everlook"
+WoWTranslateGlossary["热砂港"] = "Steamwheedle Port"
+WoWTranslateGlossary["悲伤沼泽"] = "Swamp of Sorrows"
+WoWTranslateGlossary["尘泥沼泽"] = "Dustwallow Marsh"
+WoWTranslateGlossary["荒芜之地"] = "Badlands"
+WoWTranslateGlossary["湿地"] = "Wetlands"
+WoWTranslateGlossary["阿拉希高地"] = "Arathi Highlands"
+WoWTranslateGlossary["希尔斯布莱德"] = "Hillsbrad Foothills"
+WoWTranslateGlossary["银松森林"] = "Silverpine Forest"
+WoWTranslateGlossary["贫瘠之地"] = "The Barrens"
+WoWTranslateGlossary["千针石林"] = "Thousand Needles"
+WoWTranslateGlossary["石爪山脉"] = "Stonetalon Mountains"
+WoWTranslateGlossary["灰谷"] = "Ashenvale"
+WoWTranslateGlossary["黑海岸"] = "Darkshore"
+WoWTranslateGlossary["西部荒野"] = "Westfall"
+WoWTranslateGlossary["逆风小径"] = "Deadwind Pass"
+
+-- Extra PvP, Duels, Ranking & Engineering Gadgets
+WoWTranslateGlossary["决斗"] = "duel"
+WoWTranslateGlossary["门口插旗"] = "dueling outside city"
+WoWTranslateGlossary["铁门口"] = "outside Ironforge"
+WoWTranslateGlossary["奥格门口"] = "outside Orgrimmar"
+WoWTranslateGlossary["刷荣誉"] = "honor grind"
+WoWTranslateGlossary["肝荣誉"] = "honor grind"
+WoWTranslateGlossary["荣誉击杀"] = "Honorable Kill (HK)"
+WoWTranslateGlossary["非荣誉击杀"] = "Dishonorable Kill (DHK)"
+WoWTranslateGlossary["元帅"] = "Marshal (R12)"
+WoWTranslateGlossary["督军"] = "Warlord (R13)"
+WoWTranslateGlossary["战场节日"] = "BG Weekend"
+WoWTranslateGlossary["奥山节"] = "AV Weekend"
+WoWTranslateGlossary["战歌节"] = "WSG Weekend"
+WoWTranslateGlossary["阿拉希节"] = "AB Weekend"
+WoWTranslateGlossary["一套带走"] = "100-to-0 burst"
+WoWTranslateGlossary["硬刚"] = "face-tank / trade blows"
+WoWTranslateGlossary["急冷"] = "Cold Snap"
+WoWTranslateGlossary["圣盾"] = "Divine Shield"
+WoWTranslateGlossary["冰冻陷阱"] = "Freezing Trap"
+WoWTranslateGlossary["撒网"] = "Net-o-Matic"
+WoWTranslateGlossary["地精网"] = "Net-o-Matic"
+WoWTranslateGlossary["死亡射线"] = "Gnomish Death Ray"
+WoWTranslateGlossary["缩小射线"] = "Gnomish Shrink Ray"
+WoWTranslateGlossary["火箭头"] = "Goblin Rocket Helmet"
+WoWTranslateGlossary["火箭头盔"] = "Goblin Rocket Helmet"
+
+-- Context-scoped Shadowfang Keep (SFK) "刷牙" (pun for 刷影牙; avoids false positives on literal "brush teeth")
+WoWTranslateGlossary["副本刷牙"] = "SFK farm (Shadowfang Keep)"
+WoWTranslateGlossary["刷牙本"] = "SFK (Shadowfang Keep)"
+WoWTranslateGlossary["刷牙队"] = "SFK farm group"
+WoWTranslateGlossary["带刷牙"] = "SFK boost"
+WoWTranslateGlossary["来刷牙"] = "LFM SFK farm"
+WoWTranslateGlossary["求刷牙"] = "LFG SFK farm"
+WoWTranslateGlossary["打刷牙"] = "run SFK"
+WoWTranslateGlossary["刷影牙"] = "farm SFK (Shadowfang Keep)"
+
+-- Simulation-verified collision fixes & dungeon wings
+WoWTranslateGlossary["银行"] = "bank"
+WoWTranslateGlossary["不带"] = "without"
+WoWTranslateGlossary["铁门口插旗"] = "dueling outside Ironforge"
+WoWTranslateGlossary["奥格门口插旗"] = "dueling outside Orgrimmar"
+WoWTranslateGlossary["暴风门口插旗"] = "dueling outside Stormwind"
+WoWTranslateGlossary["铁炉堡门"] = "Ironforge portal"
+WoWTranslateGlossary["硬核"] = "Hardcore (HC)"
+WoWTranslateGlossary["血色教堂"] = "SM Cathedral"
+WoWTranslateGlossary["血色武器库"] = "SM Armory"
+WoWTranslateGlossary["血色图书馆"] = "SM Library"
+WoWTranslateGlossary["血色墓地"] = "SM Graveyard"
+WoWTranslateGlossary["STSM后门"] = "Strat UD"
+WoWTranslateGlossary["STSM前门"] = "Strat Live"
+WoWTranslateGlossary["斯坦索姆后门"] = "Strat UD"
+WoWTranslateGlossary["斯坦索姆前门"] = "Strat Live"
+WoWTranslateGlossary["太黑手"] = "so unlucky with loot"
+WoWTranslateGlossary["真黑手"] = "really unlucky with loot"
+WoWTranslateGlossary["直接密我"] = "whisper me directly"
+WoWTranslateGlossary["战歌峡谷"] = "Warsong Gulch"
+WoWTranslateGlossary["嘉顿男爵"] = "Baron Geddon (MC)"
+WoWTranslateGlossary["点死灵水"] = "Undeath to Water transmute"
+WoWTranslateGlossary["银色黎明"] = "Argent Dawn"
+WoWTranslateGlossary["奥金锭"] = "Arcanite Bar"
+WoWTranslateGlossary["强效不灭精华"] = "Greater Eternal Essence"
+WoWTranslateGlossary["大块魔光碎片"] = "Large Brilliant Shard"
+WoWTranslateGlossary["蓝瓶"] = "Mana Potion"
+WoWTranslateGlossary["秘银"] = "Mithril"
+WoWTranslateGlossary["铜矿"] = "Copper Ore"
+WoWTranslateGlossary["银矿"] = "Silver Ore"
+WoWTranslateGlossary["奶茶"] = "milk tea"
+WoWTranslateGlossary["酸奶"] = "yogurt"
+WoWTranslateGlossary["空蓝"] = "OOM"
+WoWTranslateGlossary["满蓝"] = "full mana"
+WoWTranslateGlossary["回满蓝"] = "full mana"
+WoWTranslateGlossary["亡灵贼"] = "Undead Rogue"
+WoWTranslateGlossary["出血贼"] = "Hemo Rogue"
+WoWTranslateGlossary["输出贼"] = "DPS Rogue"
+WoWTranslateGlossary["要糖"] = "need Healthstone"
+WoWTranslateGlossary["给糖"] = "give Healthstone"
+
+-- Cross-auditor verified compounds (奶 protections, potion/flask/gear suffixes, ores/bars, 过了 compounds)
+WoWTranslateGlossary["牛奶"] = "milk"
+WoWTranslateGlossary["奶奶"] = "grandma"
+WoWTranslateGlossary["奶油"] = "cream"
+WoWTranslateGlossary["奶牛"] = "cow"
+WoWTranslateGlossary["奶粉"] = "milk powder"
+WoWTranslateGlossary["奶补"] = "healer cut"
+WoWTranslateGlossary["自由行动药水"] = "Free Action Potion"
+WoWTranslateGlossary["大火抗药水"] = "Greater Fire Protection Potion (GFPP)"
+WoWTranslateGlossary["大自抗药水"] = "Greater Nature Protection Potion (GNPP)"
+WoWTranslateGlossary["大冰抗药水"] = "Greater Frost Protection Potion (GFrPP)"
+WoWTranslateGlossary["大暗抗药水"] = "Greater Shadow Protection Potion (GSPP)"
+WoWTranslateGlossary["大奥抗药水"] = "Greater Arcane Protection Potion (GAPP)"
+WoWTranslateGlossary["有限无敌药水"] = "Limited Invulnerability Potion (LIP)"
+WoWTranslateGlossary["精炼智慧合剂"] = "Flask of Distilled Wisdom"
+WoWTranslateGlossary["强效奥法药剂"] = "Greater Arcane Elixir"
+WoWTranslateGlossary["暗影之力药剂"] = "Elixir of Shadow Power"
+WoWTranslateGlossary["错过了"] = "missed"
+WoWTranslateGlossary["超过了"] = "exceeded"
+WoWTranslateGlossary["经过了"] = "passed by"
+WoWTranslateGlossary["路过了"] = "passed by"
+WoWTranslateGlossary["太过了"] = "too much"
+WoWTranslateGlossary["毕业装备"] = "BiS gear"
+WoWTranslateGlossary["三大毕业装"] = "pre-raid BiS gear"
+WoWTranslateGlossary["三大毕业装备"] = "pre-raid BiS gear"
+WoWTranslateGlossary["秘银矿"] = "Mithril Ore"
+WoWTranslateGlossary["瑟银矿"] = "Thorium Ore"
+WoWTranslateGlossary["富瑟银矿"] = "Rich Thorium Vein"
+WoWTranslateGlossary["铁矿"] = "Iron Ore"
+WoWTranslateGlossary["锡矿"] = "Tin Ore"
+WoWTranslateGlossary["黑铁矿"] = "Dark Iron Ore"
+WoWTranslateGlossary["秘银锭"] = "Mithril Bar"
+WoWTranslateGlossary["瑟银锭"] = "Thorium Bar"
+WoWTranslateGlossary["黑铁锭"] = "Dark Iron Bar"
+WoWTranslateGlossary["雷德黑手"] = "Rend Blackhand (UBRS)"
+WoWTranslateGlossary["手黑"] = "bad loot luck"
+
+-- ============================================================================
 -- GLOSSARY LOOKUP FUNCTIONS
 -- ============================================================================
+
+-- Keys that remain valid as standalone messages (Exact match) but are skipped during
+-- Partial scanning inside longer sentences to prevent false positives:
+--   Single-CJK: 花/牛/灭/带/银/铜/金/买/卖/菜/糖/蓝/贼/贵 (e.g. 贵族, 花了, 吹牛, 不灭精华, 自带, 糖醋排骨, 蓝屏, 贼帅)
+--   Multi-char / Numeric: 88 (88银), 起来 (收起来/看起来), 好了 (改好了/转好了)
+--   Lowercase EN words: am ("I am"), if ("if you"), ah ("ah ok") — uppercase AM/IF/AH remain active!
+local EXACT_ONLY_PARTIAL_SKIP = {
+    ["花"] = true,
+    ["牛"] = true,
+    ["灭"] = true,
+    ["带"] = true,
+    ["银"] = true,
+    ["铜"] = true,
+    ["金"] = true,
+    ["买"] = true,
+    ["卖"] = true,
+    ["菜"] = true,
+    ["糖"] = true,
+    ["蓝"] = true,
+    ["贼"] = true,
+    ["贵"] = true,
+    ["88"] = true,
+    ["666"] = true,
+    ["起来"] = true,
+    ["好了"] = true,
+    ["黑手"] = true,
+    ["am"] = true,
+    ["if"] = true,
+    ["ah"] = true,
+    ["SR"] = true,
+    ["sr"] = true,
+}
 
 -- Check glossary for exact match
 function WoWTranslate_CheckGlossaryExact(text)
@@ -1773,27 +2394,38 @@ function WoWTranslate_CheckGlossaryExact(text)
     return nil, nil
 end
 
--- Keys sorted longest first. Built once and cached (glossary is static).
-local sortedKeysCache = nil
+-- Prefix bucket index keyed by integer first-UTF-8-codepoint for O(textLen) scanning
+-- instead of O(glossarySize) per message. Built once lazily and cached.
+local strbyte  = string.byte
+local strsub   = string.sub
+local strlen   = string.len
+local tinsert  = table.insert
+local tremove  = table.remove
+local tgetn    = table.getn
+local tsort    = table.sort
+local tconcat  = table.concat
 
-local function GetSortedKeys()
-    if sortedKeysCache then
-        return sortedKeysCache
+local prefixBucketsCache = nil
+
+local function GetUTF8LeadKey(s, pos)
+    local b1 = strbyte(s, pos)
+    if not b1 then return nil, 1 end
+    if b1 < 128 then
+        return b1, 1
+    elseif b1 >= 224 and b1 <= 239 then
+        local b2 = strbyte(s, pos + 1) or 0
+        local b3 = strbyte(s, pos + 2) or 0
+        return (b1 * 65536) + (b2 * 256) + b3, 3
+    elseif b1 >= 194 and b1 <= 223 then
+        local b2 = strbyte(s, pos + 1) or 0
+        return (b1 * 256) + b2, 2
+    elseif b1 >= 240 then
+        local b2 = strbyte(s, pos + 1) or 0
+        local b3 = strbyte(s, pos + 2) or 0
+        local b4 = strbyte(s, pos + 3) or 0
+        return ((b1 * 256 + b2) * 256 + b3) * 256 + b4, 4
     end
-    local keys = {}
-    for k, _ in pairs(WoWTranslateGlossary) do
-        table.insert(keys, k)
-    end
-    -- Longest first; equal lengths are ordered by the key itself so the result does not depend on
-    -- table iteration order (adding an unrelated entry used to be able to flip which of two
-    -- equally long keys won).
-    table.sort(keys, function(a, b)
-        local la, lb = string.len(a), string.len(b)
-        if la ~= lb then return la > lb end
-        return a < b
-    end)
-    sortedKeysCache = keys
-    return keys
+    return b1, 1
 end
 
 local function IsAsciiAlnum(byte)
@@ -1804,134 +2436,264 @@ local function IsAsciiAlnum(byte)
     )
 end
 
+local function CompareBucketEntry(a, b)
+    if a.keyLen ~= b.keyLen then return a.keyLen > b.keyLen end
+    return a.key < b.key
+end
+
+local function CompareCandidatePriority(a, b)
+    if a.keyLen ~= b.keyLen then return a.keyLen > b.keyLen end
+    if a.key ~= b.key then return a.key < b.key end
+    return a.startPos < b.startPos
+end
+
+local function CompareMatchStartPos(a, b)
+    return a.startPos < b.startPos
+end
+
+local function GetPrefixBuckets()
+    if prefixBucketsCache then
+        return prefixBucketsCache
+    end
+    local buckets = {}
+    for k, v in pairs(WoWTranslateGlossary) do
+        if not EXACT_ONLY_PARTIAL_SKIP[k] then
+            local klen = strlen(k)
+            if klen > 0 then
+                local bKey, clen = GetUTF8LeadKey(k, 1)
+                local reqB = false
+                if klen <= 3 then
+                    reqB = true
+                    for i = 1, klen do
+                        if strbyte(k, i) > 127 then
+                            reqB = false
+                            break
+                        end
+                    end
+                end
+                local bucket = buckets[bKey]
+                if not bucket then
+                    bucket = {}
+                    buckets[bKey] = bucket
+                end
+                tinsert(bucket, {
+                    key        = k,
+                    keyLen     = klen,
+                    leadLen    = clen,
+                    nextByte   = (klen > clen) and strbyte(k, clen + 1) or nil,
+                    lastByte   = strbyte(k, klen),
+                    rep        = v,
+                    reqB       = reqB,
+                    startsWide = strbyte(k, 1) > 127,
+                    endsWide   = strbyte(k, klen) > 127,
+                })
+            end
+        end
+    end
+    for _, bucket in pairs(buckets) do
+        tsort(bucket, CompareBucketEntry)
+        local bn = tgetn(bucket)
+        bucket.n = bn
+        bucket.minLen = bucket[bn].keyLen
+    end
+    prefixBucketsCache = buckets
+    return buckets
+end
+
 -- Check glossary for partial matches and replace terms in text.
+-- Uses O(textLen) UTF-8 prefix buckets while preserving global longest-first priority.
 -- withItems = true also claims known Chinese item names first (WoWTranslate_FindItemNames),
 -- so glossary keys such as 铜 can not rewrite the inside of a name like 青铜龙军团的徽记之戒.
 function WoWTranslate_CheckGlossaryPartial(text, withItems)
-    local sortedKeys = GetSortedKeys()
+    local buckets = GetPrefixBuckets()
     local isAlphanumeric = IsAsciiAlnum
 
-    -- Find all non-overlapping matches in the ORIGINAL text only.
-    -- Never scan the replacement values — that's what caused "wAlterac Valleye Goldoodbye".
     local matches = {}
-    local textLen = string.len(text)
+    local matchCount = 0
+    local candidates = nil
+    local candCount = 0
+    local textLen = strlen(text)
 
     if withItems and WoWTranslate_FindItemNames then
         local items = WoWTranslate_FindItemNames(text)
         if items then
-            for i = 1, table.getn(items) do table.insert(matches, items[i]) end
-            if WoWTranslate_Trace then WoWTranslate_Trace("Item names found in text:", table.getn(items), items[1].replacement) end
+            local itemCount = tgetn(items)
+            for i = 1, itemCount do
+                local it = items[i]
+                it.isItem = true
+                matchCount = matchCount + 1
+                matches[matchCount] = it
+            end
+            if WoWTranslate_Trace then WoWTranslate_Trace("Item names found in text:", itemCount, items[1].replacement) end
         end
     end
 
-    for _, key in ipairs(sortedKeys) do
-        local keyLen = string.len(key)
-
-        -- Short pure-ASCII keys (abbreviations like "av", "g", "sm") must sit at
-        -- a word boundary so they don't fire inside English words produced by
-        -- earlier replacements or typed by the player.
-        local requireBoundary = false
-        if keyLen <= 3 then
-            requireBoundary = true
-            for i = 1, keyLen do
-                if string.byte(key, i) > 127 then
-                    requireBoundary = false  -- has multibyte (Chinese) chars, no boundary needed
-                    break
-                end
-            end
-        end
-
-        local pos = 1
-        while pos <= textLen do
-            local startPos, endPos = string.find(text, key, pos, true)
-            if not startPos then break end
-
-            local ok = true
-
-            if requireBoundary then
-                local before = startPos > 1 and string.byte(text, startPos - 1) or nil
-                local after  = endPos < textLen and string.byte(text, endPos + 1) or nil
-                if isAlphanumeric(before) or isAlphanumeric(after) then
-                    ok = false
-                end
-            end
-
-            if ok then
-                -- Longer keys already sorted first, so first match at a position wins.
-                -- Just check for overlap with what's already claimed.
-                for _, m in ipairs(matches) do
-                    if startPos <= m.endPos and endPos >= m.startPos then
-                        ok = false
-                        break
+    local pos = 1
+    while pos <= textLen do
+        local bKey, clen = GetUTF8LeadKey(text, pos)
+        local bucket = buckets[bKey]
+        local remLen = textLen - pos + 1
+        if bucket and remLen >= bucket.minLen then
+            local nextB = (remLen > clen) and strbyte(text, pos + clen) or nil
+            for i = 1, bucket.n do
+                local e = bucket[i]
+                local endPos = pos + e.keyLen - 1
+                if endPos <= textLen and (not e.nextByte or nextB == e.nextByte) and strbyte(text, endPos) == e.lastByte then
+                    local ok = true
+                    if e.reqB then
+                        local before = pos > 1 and strbyte(text, pos - 1) or nil
+                        local after  = endPos < textLen and strbyte(text, endPos + 1) or nil
+                        if isAlphanumeric(before) or isAlphanumeric(after) then
+                            ok = false
+                        end
+                    end
+                    if ok and (e.keyLen == e.leadLen or strsub(text, pos, endPos) == e.key) then
+                        if not candidates then candidates = {} end
+                        candCount = candCount + 1
+                        candidates[candCount] = {
+                            startPos    = pos,
+                            endPos      = endPos,
+                            key         = e.key,
+                            keyLen      = e.keyLen,
+                            replacement = e.rep,
+                            startsWide  = e.startsWide,
+                            endsWide    = e.endsWide,
+                        }
                     end
                 end
             end
+        end
+        pos = pos + clen
+    end
 
-            if ok then
-                table.insert(matches, {
-                    startPos    = startPos,
-                    endPos      = endPos,
-                    replacement = WoWTranslateGlossary[key],
-                    -- does the matched key start / end with a non-ASCII (Chinese) byte?
-                    startsWide  = string.byte(text, startPos) > 127,
-                    endsWide    = string.byte(text, endPos) > 127
-                })
+    if candCount > 0 then
+        if candCount > 1 then
+            tsort(candidates, CompareCandidatePriority)
+        end
+        local lastAcceptedKey = nil
+        local lastAcceptedEnd = 0
+        for ci = 1, candCount do
+            local c = candidates[ci]
+            local startPos, endPos, keyLen = c.startPos, c.endPos, c.keyLen
+            -- Mirror string.find(pos = endPos + 1) advancement for identical overlapping keys
+            if c.key == lastAcceptedKey and startPos <= lastAcceptedEnd then
+                -- skip self-overlap of same key
+            else
+                local ok = true
+                local mi = 1
+                while mi <= matchCount do
+                    local m = matches[mi]
+                    if startPos <= m.endPos and endPos >= m.startPos then
+                        if m.isItem and startPos <= m.startPos and endPos >= m.endPos and keyLen > (m.endPos - m.startPos + 1) then
+                            tremove(matches, mi)
+                            matchCount = matchCount - 1
+                        else
+                            ok = false
+                            break
+                        end
+                    else
+                        mi = mi + 1
+                    end
+                end
+                if ok then
+                    lastAcceptedKey = c.key
+                    lastAcceptedEnd = endPos
+                    matchCount = matchCount + 1
+                    matches[matchCount] = c
+                end
             end
-
-            pos = endPos + 1
         end
     end
 
-    if table.getn(matches) == 0 then
+    if matchCount == 0 then
         return nil, nil
     end
 
-    -- Reconstruct: paste untouched spans between replacements.
-    -- Chinese has no spaces, so two replacements that touch each other (来个MS -> "Need" "Priest")
-    -- or a replacement that touches ASCII text across a Chinese edge would be glued together.
-    -- A space is inserted there. Glue inside an ASCII word (ZGs -> "Zul'Gurubs") is kept.
-    table.sort(matches, function(a, b) return a.startPos < b.startPos end)
+    -- Reconstruct: paste untouched spans between replacements without per-call closures or temp tables.
+    if matchCount > 1 then
+        tsort(matches, CompareMatchStartPos)
+    end
 
     local parts = {}
+    local partCount = 0
     local protParts = {}
+    local protCount = 0
     local placeholders = {}
     local phIndex = 0
     local lastEnd = 0
-    local prev = nil          -- { text=..., isRepl=..., endsWide=... } of the previous part
-    local function push(str, isRepl, startsWide, endsWide)
-        if prev and str ~= "" then
-            local pe = string.byte(prev.text, string.len(prev.text))
-            local ns = string.byte(str, 1)
-            if IsAsciiAlnum(pe) and IsAsciiAlnum(ns) then
-                local needSpace = false
-                if prev.isRepl and isRepl then needSpace = true
-                elseif prev.isRepl and prev.endsWide then needSpace = true
-                elseif isRepl and startsWide then needSpace = true end
-                if needSpace then table.insert(parts, " ") end
-            end
-        end
-        table.insert(parts, str)
-        if str ~= "" then prev = { text = str, isRepl = isRepl, endsWide = endsWide } end
-    end
-    for _, m in ipairs(matches) do
+    local hasPrev = false
+    local prevLastByte = nil
+    local prevIsRepl = false
+    local prevEndsWide = false
+
+    for i = 1, matchCount do
+        local m = matches[i]
         if m.startPos > lastEnd + 1 then
-            local rawSpan = string.sub(text, lastEnd + 1, m.startPos - 1)
-            push(rawSpan, false, false, false)
-            table.insert(protParts, rawSpan)
+            local rawSpan = strsub(text, lastEnd + 1, m.startPos - 1)
+            local rawLen = strlen(rawSpan)
+            if rawLen > 0 then
+                if hasPrev then
+                    local ns = strbyte(rawSpan, 1)
+                    if isAlphanumeric(prevLastByte) and isAlphanumeric(ns) and prevIsRepl and prevEndsWide then
+                        partCount = partCount + 1
+                        parts[partCount] = " "
+                    end
+                end
+                hasPrev = true
+                prevLastByte = strbyte(rawSpan, rawLen)
+                prevIsRepl = false
+                prevEndsWide = false
+            end
+            partCount = partCount + 1
+            parts[partCount] = rawSpan
+            protCount = protCount + 1
+            protParts[protCount] = rawSpan
         end
-        push(m.replacement, true, m.startsWide, m.endsWide)
+
+        local rep = m.replacement
+        local repLen = strlen(rep)
+        if repLen > 0 then
+            if hasPrev then
+                local ns = strbyte(rep, 1)
+                if isAlphanumeric(prevLastByte) and isAlphanumeric(ns) then
+                    if prevIsRepl or m.startsWide then
+                        partCount = partCount + 1
+                        parts[partCount] = " "
+                    end
+                end
+            end
+            hasPrev = true
+            prevLastByte = strbyte(rep, repLen)
+            prevIsRepl = true
+            prevEndsWide = m.endsWide
+        end
+        partCount = partCount + 1
+        parts[partCount] = rep
+
         phIndex = phIndex + 1
-        placeholders[phIndex] = m.replacement
-        table.insert(protParts, " http://gl.wt/" .. phIndex .. " ")
+        placeholders[phIndex] = rep
+        protCount = protCount + 1
+        protParts[protCount] = " http://gl.wt/" .. phIndex .. " "
         lastEnd = m.endPos
     end
+
     if lastEnd < textLen then
-        local tail = string.sub(text, lastEnd + 1)
-        push(tail, false, false, false)
-        table.insert(protParts, tail)
+        local tail = strsub(text, lastEnd + 1)
+        local tailLen = strlen(tail)
+        if tailLen > 0 and hasPrev then
+            local ns = strbyte(tail, 1)
+            if isAlphanumeric(prevLastByte) and isAlphanumeric(ns) and prevIsRepl and prevEndsWide then
+                partCount = partCount + 1
+                parts[partCount] = " "
+            end
+        end
+        partCount = partCount + 1
+        parts[partCount] = tail
+        protCount = protCount + 1
+        protParts[protCount] = tail
     end
 
-    return table.concat(parts, ""), "glossary_partial", table.concat(protParts, ""), (phIndex > 0 and placeholders or nil)
+    return tconcat(parts, ""), "glossary_partial", tconcat(protParts, ""), (phIndex > 0 and placeholders or nil)
 end
 
 -- Main glossary check function - tries exact first, then partial
