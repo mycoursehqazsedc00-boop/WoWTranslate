@@ -2369,6 +2369,15 @@ WoWTranslateGlossary["报职业天赋"] = "whisper class & spec"
 WoWTranslateGlossary["报职业"] = "whisper class"
 WoWTranslateGlossary["报天赋"] = "whisper spec"
 WoWTranslateGlossary["报名"] = "sign up"
+-- Soft Reserve (SR) cap & Onyxia loot rule slang
+WoWTranslateGlossary["T2头"] = "T2 Helm"
+WoWTranslateGlossary["单许"] = "max 1 SR"
+WoWTranslateGlossary["双许"] = "2x SR"
+WoWTranslateGlossary["没人许"] = "nobody SR'd"
+WoWTranslateGlossary["无人许"] = "nobody SR'd"
+WoWTranslateGlossary["不过2"] = "max 2 SRs"
+WoWTranslateGlossary["不过3"] = "max 3 SRs"
+WoWTranslateGlossary["包除外"] = "bag excluded"
 
 -- ============================================================================
 -- GLOSSARY LOOKUP FUNCTIONS
