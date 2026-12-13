@@ -722,6 +722,58 @@ WoWTranslateGlossaryByLang.ko = {
     ["不过2"] = "최대 2명",
     ["不过3"] = "최대 3명",
     ["包除外"] = "가방 제외",
+    -- Real-world Turtle WoW CN World/Raid slang (mined from live logs)
+    ["来TND"] = "탱/힐/딜 구함",
+    ["来TDN"] = "탱/힐/딜 구함",
+    ["来TN"] = "탱/힐 구함",
+    ["来TD"] = "탱/딜 구함",
+    ["来DN"] = "힐/딜 구함",
+    ["来1T"] = "탱 1명 구함",
+    ["来2T"] = "탱 2명 구함",
+    ["来T"] = "탱 구함",
+    ["来t"] = "탱 구함",
+    ["来N"] = "힐 구함",
+    ["来D"] = "딜 구함",
+    ["来各职业"] = "전 클래스 구함",
+    ["报位置"] = "역할 귓",
+    ["开打"] = "곧 출발",
+    ["来的M"] = "참가 귓",
+    ["来的m"] = "참가 귓",
+    ["要的M"] = "구매/관심 귓",
+    ["要的m"] = "구매/관심 귓",
+    ["需要的M"] = "필요하면 귓",
+    ["需要的m"] = "필요하면 귓",
+    ["卖的M"] = "판매 귓",
+    ["卖的m"] = "판매 귓",
+    ["支持邮寄"] = "우편 거래 가능",
+    ["时光5+2"] = "검은늪 5+2",
+    ["时光声望"] = "검은늪 평판",
+    ["时光队"] = "검은늪 파티",
+    ["时光本"] = "검은늪",
+    ["龙虎金"] = "줄구룹 랩터+호랑이+진도",
+    ["斜眼"] = "진도의 악마의 눈",
+    ["邪眼"] = "진도의 악마의 눈",
+    ["双小药"] = "도핑 2종",
+    ["材料全R"] = "재료 올주사위",
+    ["土脸"] = "가르 족쇄",
+    ["脸满"] = "족쇄 마감",
+    ["镰刀满"] = "낫 마감",
+    ["弩满"] = "석궁 마감",
+    ["包满"] = "가방 마감",
+    ["跳火大帝"] = "용암점프 제왕런",
+    ["跳火"] = "용암점프",
+    ["牵马"] = "남작 마런",
+    ["尾团"] = "막차 공대",
+    ["尾CD"] = "막차 귀속",
+    ["空CD"] = "미귀속",
+    ["有CD"] = "귀속 있음",
+    ["声望队"] = "평판 파티",
+    ["声望团"] = "평판 공대",
+    ["国际惯例"] = "표준 룰",
+    ["反对者已需"] = "무쇠적수 예약됨",
+    ["有杰德"] = "제드 젠",
+    ["后二"] = "막넴 2보스",
+    ["头腿FM"] = "머리/다리 마부",
 }
 
 -- ============================================================================
@@ -1432,6 +1484,58 @@ WoWTranslateGlossaryByLang.es = {
     ["不过2"] = "máx 2 SR",
     ["不过3"] = "máx 3 SR",
     ["包除外"] = "bolsa excluida",
+    -- Real-world Turtle WoW CN World/Raid slang (mined from live logs)
+    ["来TND"] = "LF Tanque/Sanador/DPS",
+    ["来TDN"] = "LF Tanque/Sanador/DPS",
+    ["来TN"] = "LF Tanque/Sanador",
+    ["来TD"] = "LF Tanque/DPS",
+    ["来DN"] = "LF Sanador/DPS",
+    ["来1T"] = "LF 1 Tanque",
+    ["来2T"] = "LF 2 Tanques",
+    ["来T"] = "LF Tanque",
+    ["来t"] = "LF Tanque",
+    ["来N"] = "LF Sanador",
+    ["来D"] = "LF DPS",
+    ["来各职业"] = "LF todas las clases",
+    ["报位置"] = "susurrar rol",
+    ["开打"] = "empezando ya",
+    ["来的M"] = "susurrar para unirse",
+    ["来的m"] = "susurrar para unirse",
+    ["要的M"] = "susurrar si interesa",
+    ["要的m"] = "susurrar si interesa",
+    ["需要的M"] = "susurrar si interesa",
+    ["需要的m"] = "susurrar si interesa",
+    ["卖的M"] = "susurrar si vendes",
+    ["卖的m"] = "susurrar si vendes",
+    ["支持邮寄"] = "acepta correo/CoD",
+    ["时光5+2"] = "Ciénaga Negra 5+2",
+    ["时光声望"] = "rep Ciénaga Negra",
+    ["时光队"] = "grupo Ciénaga Negra",
+    ["时光本"] = "Ciénaga Negra",
+    ["龙虎金"] = "ZG Raptor+Tigre+Jin'do",
+    ["斜眼"] = "Ojo maligno de Jin'do",
+    ["邪眼"] = "Ojo maligno de Jin'do",
+    ["双小药"] = "doble consumibles",
+    ["材料全R"] = "materiales roll libre",
+    ["土脸"] = "Ataduras de Garr",
+    ["脸满"] = "Ataduras llenas/HR",
+    ["镰刀满"] = "Guadaña llena/HR",
+    ["弩满"] = "Ballesta llena/HR",
+    ["包满"] = "bolsa llena/HR",
+    ["跳火大帝"] = "salto de lava Emperador",
+    ["跳火"] = "salto de lava",
+    ["牵马"] = "run montura Barón",
+    ["尾团"] = "raid de fin de semana",
+    ["尾CD"] = "ID avanzada",
+    ["空CD"] = "sin ID (limpia)",
+    ["有CD"] = "ya tiene ID",
+    ["声望队"] = "grupo de reputación",
+    ["声望团"] = "raid de reputación",
+    ["国际惯例"] = "reglas estándar",
+    ["反对者已需"] = "Ironfoe reservado",
+    ["有杰德"] = "Jed está vivo",
+    ["后二"] = "últimos 2 jefes",
+    ["头腿FM"] = "encantamiento cabeza/piernas",
 }
 
 -- ============================================================================
@@ -2435,6 +2539,23 @@ local tremove  = table.remove
 local tgetn    = table.getn
 local tsort    = table.sort
 local tconcat  = table.concat
+local twipe    = table.wipe -- ClassicAPI native C++ table.wipe fast-path (nil on stock 1.12)
+
+-- Reusable scratch arrays & candidate slot pool (non-re-entrant, avoids per-message GC churn)
+local langScratchMatches    = {}
+local langScratchCandidates = {}
+local langScratchCandPool   = {}
+local langScratchDirect     = {}
+local langScratchProt       = {}
+local langPrevMatchN, langPrevCandN, langPrevDirectN, langPrevProtN = 0, 0, 0, 0
+
+local function ResetLangScratchArray(t, prevN)
+    if twipe then
+        twipe(t)
+    elseif prevN > 0 then
+        for i = prevN, 1, -1 do t[i] = nil end
+    end
+end
 
 -- Hangul syllable UTF-8 lead bytes: U+AC00..U+D7A3 -> 0xEA..0xED (234..237), 3 bytes each.
 local function IsHangulLeadByte(b)
@@ -2600,14 +2721,16 @@ local function GetLangPrefixBuckets(tableKey, caseInsensitive)
                         bucket = {}
                         buckets[bKey] = bucket
                     end
+                    local lastB = strbyte(k, klen)
                     tinsert(bucket, {
-                        key      = k,
-                        keyLen   = klen,
-                        leadLen  = clen,
-                        nextByte = (klen > clen) and strbyte(k, clen + 1) or nil,
-                        lastByte = strbyte(k, klen),
-                        rep      = v,
-                        reqB     = reqB,
+                        key       = k,
+                        keyLen    = klen,
+                        leadLen   = clen,
+                        nextByte  = (klen > clen) and strbyte(k, clen + 1) or nil,
+                        lastByte  = lastB,
+                        rep       = v,
+                        reqB      = reqB,
+                        reqRightB = (not reqB) and (lastB <= 127) and IsAsciiAlnum(lastB),
                     })
                 end
             end
@@ -2650,9 +2773,11 @@ local function RunGlossaryMatch(text, tableKey, caseInsensitive, withItemPivot)
 
     local searchText = caseInsensitive and LowerLatinUTF8(text) or text
     local isKoreanSource = (tableKey == "out_ko_en" or tableKey == "out_ko_zh")
-    local matches = {}
+    ResetLangScratchArray(langScratchMatches, langPrevMatchN)
+    ResetLangScratchArray(langScratchCandidates, langPrevCandN)
+    local matches = langScratchMatches
     local matchCount = 0
-    local candidates = nil
+    local candidates = langScratchCandidates
     local candCount = 0
     local textLen = strlen(text)
 
@@ -2704,19 +2829,28 @@ local function RunGlossaryMatch(text, tableKey, caseInsensitive, withItemPivot)
                                     ok = false
                                 end
                             end
+                        elseif e.reqRightB then
+                            local after = endPos < textLen and strbyte(searchText, endPos + 1) or nil
+                            if IsAsciiAlnum(after) then
+                                ok = false
+                            end
                         end
                         if ok and (e.keyLen == e.leadLen or strsub(searchText, pos, endPos) == e.key) then
-                            if not candidates then candidates = {} end
                             candCount = candCount + 1
-                            candidates[candCount] = {
-                                startPos    = pos,
-                                endPos      = endPos,
-                                key         = e.key,
-                                keyLen      = e.keyLen,
-                                replacement = e.rep,
-                                startsWide  = strbyte(text, pos) > 127,
-                                endsWide    = strbyte(text, endPos) > 127,
-                            }
+                            local slot = langScratchCandPool[candCount]
+                            if not slot then
+                                slot = {}
+                                langScratchCandPool[candCount] = slot
+                            end
+                            slot.startPos    = pos
+                            slot.endPos      = endPos
+                            slot.key         = e.key
+                            slot.keyLen      = e.keyLen
+                            slot.replacement = e.rep
+                            slot.startsWide  = strbyte(text, pos) > 127
+                            slot.endsWide    = strbyte(text, endPos) > 127
+                            slot.isItem      = nil
+                            candidates[candCount] = slot
                         end
                     end
                 end
@@ -2777,17 +2911,22 @@ local function RunGlossaryMatch(text, tableKey, caseInsensitive, withItemPivot)
         end
     end
 
+    langPrevCandN = candCount
     if matchCount == 0 then
+        langPrevMatchN = 0
         return nil, nil, nil
     end
+    langPrevMatchN = matchCount
 
     if matchCount > 1 then
         tsort(matches, CompareLangMatchStartPos)
     end
 
-    local directParts = {}
+    ResetLangScratchArray(langScratchDirect, langPrevDirectN)
+    ResetLangScratchArray(langScratchProt, langPrevProtN)
+    local directParts = langScratchDirect
     local directCount = 0
-    local protParts = {}
+    local protParts = langScratchProt
     local protCount = 0
     local placeholders = {}
     local phIndex = 0
@@ -2869,7 +3008,9 @@ local function RunGlossaryMatch(text, tableKey, caseInsensitive, withItemPivot)
         protParts[protCount] = tail
     end
 
-    return tconcat(directParts, ""), tconcat(protParts, ""), (phIndex > 0 and placeholders or nil)
+    langPrevDirectN = directCount
+    langPrevProtN = protCount
+    return tconcat(directParts, "", 1, directCount), tconcat(protParts, "", 1, protCount), (phIndex > 0 and placeholders or nil)
 end
 
 -- Returns: directText, protectedText, placeholders

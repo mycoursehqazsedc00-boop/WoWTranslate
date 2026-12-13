@@ -137,6 +137,12 @@ local function FireOnTranslated(key, translation)
         targetLang = string.sub(key, 1, sepPos - 1)
         rawText = string.sub(key, sepPos + 1)
     end
+    -- Hub v3.1: pre-reconstruct hyperlinks ONCE so all subscribed addons receive the
+    -- ready-to-display string as the 4th arg without redundant SplitIntoSegments work.
+    local reconstructed = translation
+    if WoWTranslate_ReconstructMessage and string.find(rawText, "|H", 1, true) then
+        reconstructed = WoWTranslate_ReconstructMessage(rawText, translation)
+    end
     firingTranslationCallbacks = true
     -- Snapshot callback list so unregistering inside a callback never skips or calls nil
     local snap = {}
@@ -145,7 +151,7 @@ local function FireOnTranslated(key, translation)
     end
     for i = 1, count do
         if snap[i] then
-            pcall(snap[i], rawText, translation, targetLang)
+            pcall(snap[i], rawText, translation, targetLang, reconstructed)
         end
     end
     firingTranslationCallbacks = false
@@ -163,6 +169,9 @@ function WoWTranslate_CacheSave(text, translation, quiet)
             e[1] = translation
         else
             WoWTranslateCache[text] = { translation, 1, Today() }
+        end
+        if WoWTranslate_InvalidateBurstMemo then
+            WoWTranslate_InvalidateBurstMemo(text)
         end
         if not quiet and changed then
             FireOnTranslated(text, translation)

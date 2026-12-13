@@ -397,6 +397,14 @@ local function ReplaceRoleSlotEN(a, b, tail)
     return a .. "=" .. b .. (tail or "")
 end
 
+local function ReplaceRaidSizeEN(numStr)
+    local n = tonumber(numStr)
+    if n and n >= 5 and n <= 40 then
+        return numStr .. "-man"
+    end
+    return numStr .. "\228\186\186"
+end
+
 -- Pattern-based preprocessing for incoming CJK messages.
 -- Converts WoW-CN specific shorthands that the static glossary cannot handle.
 local function PreprocessIncoming(text)
@@ -406,8 +414,22 @@ local function PreprocessIncoming(text)
     text = string.gsub(text, "\227\128\130", ". ")   -- 。 U+3002
     text = string.gsub(text, "\239\188\129", "! ")   -- ！ U+FF01
     text = string.gsub(text, "\239\188\159", "? ")   -- ？ U+FF1F
+    -- Compress repeated World-chat decoration spam (+++++, ~~~~, !!!!, ===2)
+    -- so cache keys dedup across spam variants and ===2 feeds into =2 / role-slot rules.
+    text = string.gsub(text, "%+%+%++", "++")
+    text = string.gsub(text, "~~~+", "~")
+    text = string.gsub(text, "!!!+", "!!")
+    text = string.gsub(text, "==+([1-9])", "=%1")
+    -- Raid/party size shorthand: "10人" -> "10-man", "19人" -> "19-man", "24人" -> "24-man"
+    text = string.gsub(text, "(%d+)\228\186\186", ReplaceRaidSizeEN)
+    -- Soft-reserve bonus shorthand: "XY+2", "XY+4", "XY加4", "xy+4" -> "SR+2" / "SR+4"
+    text = string.gsub(text, "[Xx][Yy]%+%s*(%d+)", "SR+%1")
+    text = string.gsub(text, "[Xx][Yy]\229\138\160%s*(%d+)", "SR+%1")
     -- Party slot shorthand: "3=2" -> "3/5 (need 2)", "4=1T" -> "4/5 (need 1 Tank)" (only valid party/raid sizes <= 40)
     text = string.gsub(text, "(%d+)=(%d+)([%a]*)", ReplaceRoleSlotEN)
+    -- Standalone "=1" / "=2" (preceded by space or non-ASCII CJK, not digit) -> "(need 1)"
+    text = string.gsub(text, "([^%d=])=([1-9])([^%d%a])", "%1 (need %2)%3")
+    text = string.gsub(text, "([^%d=])=([1-9])$", "%1 (need %2)")
     -- Currency: XG = X gold, XY = X silver. Only when not followed by a letter
     -- so "YY" (Shadowfang Keep), "GM" etc. are not touched.
     -- Run BEFORE 88 handling so "88Y" → "88s" (silver), not "bye Y".
@@ -871,13 +893,16 @@ end
 -- Returns array of {type="text"|"link", content=string}
 local function SplitIntoSegments(text)
     local segments = {}
+    if not text or text == "" then return segments end
+    -- Fast-path: ~95% of World chat messages contain no hyperlinks; skip regex scan
+    if not string.find(text, "|H", 1, true) then
+        segments[1] = {type = "text", content = text}
+        return segments
+    end
     local hyperlinks = FindAllHyperlinks(text)
 
     if table.getn(hyperlinks) == 0 then
-        -- No hyperlinks, entire text is translatable
-        if text ~= "" then
-            table.insert(segments, {type = "text", content = text})
-        end
+        segments[1] = {type = "text", content = text}
         return segments
     end
 
@@ -2679,28 +2704,123 @@ function WoWTranslate_TranslateItemLinks(str, targetLang)
     return TranslatePlainENItemText(str)
 end
 
+-- Known hidden addon communication channels and wire-protocol prefixes.
+-- Skipping these prevents WoWTranslate from wasting Google Translate quota on
+-- machine-to-machine packets (e.g. Meeting:C:..., PWB:10610:...) broadcast over
+-- numbered chat channels.
+local ADDON_PROTOCOL_CHANNELS = {
+    ["lft"] = true,
+    ["meeting"] = true,
+    ["pwb"] = true,
+    ["ttrp"] = true,
+    ["xtensionxtooltip2"] = true,
+    ["atw"] = true,
+}
+
+local function IsAddonProtocolChannel(chanName)
+    if not chanName or chanName == "" then return false end
+    return ADDON_PROTOCOL_CHANNELS[string.lower(chanName)] == true
+end
+
+local function IsAddonProtocolPayload(msg)
+    if not msg or msg == "" then return false end
+    local c1 = string.byte(msg, 1)
+    -- Fast first-byte pre-filter before prefix checks
+    if c1 == 77 then -- 'M'
+        if string.sub(msg, 1, 8) == "Meeting:" then return true end
+    elseif c1 == 80 then -- 'P'
+        if string.sub(msg, 1, 4) == "PWB:" then return true end
+    elseif c1 == 84 then -- 'T'
+        if string.sub(msg, 1, 5) == "TTRP:" then return true end
+    elseif c1 == 76 then -- 'L'
+        if string.sub(msg, 1, 4) == "LFT:" then return true end
+    elseif c1 == 65 then -- 'A'
+        if string.sub(msg, 1, 4) == "ATW:" then return true end
+    elseif c1 == 75 then -- 'K'
+        if string.sub(msg, 1, 4) == "KTM:" then return true end
+    elseif c1 == 66 then -- 'B'
+        if string.sub(msg, 1, 3) == "BW:" then return true end
+    end
+    return false
+end
+
+-- Hub v3.1 Same-Frame / 2s Burst Memo:
+-- When ChatFrame1, ChatFrame2, DBB, Meeting, and XyTracker all inspect the exact same
+-- incoming World/Raid chat line within 2 seconds, calls #2..#5 hit O(1) memo instead of
+-- re-running DetectSourceLanguage + SplitIntoSegments + PreprocessIncoming + Glossary.
+local BURST_MEMO_MAX = 16
+local BURST_MEMO_TTL = 2.0
+local burstMemo      = {}
+local burstMemoKeys  = {}
+local burstMemoCount = 0
+
+function WoWTranslate_InvalidateBurstMemo(cacheKey)
+    if not cacheKey then return end
+    if burstMemo[cacheKey] then
+        burstMemo[cacheKey] = nil
+    end
+end
+
+local function PutBurstMemo(memoKey, resolved, status, ctx)
+    if not burstMemo[memoKey] then
+        if burstMemoCount >= BURST_MEMO_MAX then
+            local oldest = table.remove(burstMemoKeys, 1)
+            if oldest then burstMemo[oldest] = nil end
+            burstMemoCount = burstMemoCount - 1
+        end
+        burstMemoCount = burstMemoCount + 1
+        burstMemoKeys[burstMemoCount] = memoKey
+    end
+    burstMemo[memoKey] = {
+        ts       = GetTime and GetTime() or 0,
+        resolved = resolved,
+        status   = status,
+        ctx      = ctx,
+    }
+end
+
 -- Unified single-pass sync resolver shared by LookupSync, ResolveOrQueue, and TranslateExternal.
 -- Returns:
---   reconstructedText, status ("same_lang"|"no_text"|"cache"|"glossary"), nil
+--   reconstructedText, status ("same_lang"|"no_text"|"addon_protocol"|"cache"|"glossary"), nil
 -- OR when async DLL translation is still required:
 --   nil, "need_api", ctxTable
 local function ResolveIncomingSyncInternal(rawText, saveGlossaryQuiet, overrideTargetLang)
     if not rawText or rawText == "" then return nil, "empty", nil end
+    if IsAddonProtocolPayload(rawText) then return rawText, "addon_protocol", nil end
     local targetLang = overrideTargetLang or (WoWTranslateDB and WoWTranslateDB.incomingToLang) or "en"
+    local cacheKey = GetIncomingCacheKey(rawText, targetLang)
+
+    -- Fast-path: check 2s burst memo before re-running language/segment/glossary pipeline
+    local m = burstMemo[cacheKey]
+    if m then
+        local now = GetTime and GetTime() or 0
+        if (now - m.ts) <= BURST_MEMO_TTL then
+            return m.resolved, m.status, m.ctx
+        end
+        burstMemo[cacheKey] = nil
+    end
+
     local detectedLang = DetectSourceLanguage(rawText)
     if not detectedLang or detectedLang == targetLang then
+        PutBurstMemo(cacheKey, rawText, "same_lang", nil)
         return rawText, "same_lang", nil
     end
 
-    local cacheKey = GetIncomingCacheKey(rawText, targetLang)
     local cached, found = WoWTranslate_CacheGet(cacheKey)
     if found and cached and cached ~= "" then
+        if not string.find(rawText, "|H", 1, true) then
+            PutBurstMemo(cacheKey, cached, "cache", nil)
+            return cached, "cache", nil
+        end
         local segments = SplitIntoSegments(rawText)
-        return ReconstructMessage(segments, cached), "cache", nil
+        local rec = ReconstructMessage(segments, cached)
+        PutBurstMemo(cacheKey, rec, "cache", nil)
+        return rec, "cache", nil
     end
 
     local segments = SplitIntoSegments(rawText)
     if not HasTranslatableContent(segments) then
+        PutBurstMemo(cacheKey, rawText, "no_text", nil)
         return rawText, "no_text", nil
     end
     local plainText = BuildTranslatableText(segments)
@@ -2791,7 +2911,7 @@ local function ResolveIncomingSyncInternal(rawText, saveGlossaryQuiet, overrideT
         end
     end
 
-    return nil, "need_api", {
+    local apiCtx = {
         targetLang           = targetLang,
         detectedLang         = detectedLang,
         cacheKey             = cacheKey,
@@ -2799,6 +2919,8 @@ local function ResolveIncomingSyncInternal(rawText, saveGlossaryQuiet, overrideT
         textToTranslate      = textToTranslate,
         glossaryPlaceholders = glossaryPlaceholders,
     }
+    PutBurstMemo(cacheKey, nil, "need_api", apiCtx)
+    return nil, "need_api", apiCtx
 end
 
 -- Public Hub v2/v3 API: synchronous lookup (target-scoped cache + exact/full-coverage glossary).
@@ -2816,7 +2938,7 @@ end
 -- immediately WITHOUT double-running preprocessing/glossary or queueing a DLL call.
 -- Otherwise queues a single priority-aware async DLL request (with dedup callback fan-out)
 -- and returns (nil, "queued"|"dedup_attached"|errorReason).
-function WoWTranslate_ResolveOrQueue(rawText, callback, priority)
+function WoWTranslate_ResolveOrQueue(rawText, callback, priority, scopeId)
     local resolved, status, ctx = ResolveIncomingSyncInternal(rawText, true)
     if resolved then
         return resolved, status
@@ -2838,7 +2960,7 @@ function WoWTranslate_ResolveOrQueue(rawText, callback, priority)
         else
             if callback then callback(nil, err) end
         end
-    end, ctx.detectedLang, priority or "LOW")
+    end, ctx.detectedLang, priority or "LOW", scopeId)
 
     if ok then
         return nil, (reason == "dedup_attached") and "dedup_attached" or "queued"
@@ -3323,6 +3445,7 @@ local function HookChatFrames(force)
                                 local customHandled = false
                                 if channel == "CHANNEL" and capturedArg4 then
                                     local chanName = string.gsub(capturedArg4, "^%d+%.%s*", "")
+                                    if IsAddonProtocolChannel(chanName) then FlushOriginal(); return end
                                     local customRule = WoWTranslate_GetCustomChannel and WoWTranslate_GetCustomChannel(chanName)
                                     if customRule and customRule.incoming ~= nil then
                                         customHandled = true
@@ -3336,6 +3459,7 @@ local function HookChatFrames(force)
 
                             if not capturedArg1 or capturedArg1 == "" then FlushOriginal(); return end
                             if string.sub(capturedArg1, 1, 1) == "#" then FlushOriginal(); return end
+                            if IsAddonProtocolPayload(capturedArg1) then FlushOriginal(); return end
                             -- Strip any WoWTranslate prefix that another addon user prepended.
                             -- All prefix variants are [... WoWTranslate ...] — strip up to the
                             -- closing ] so the body is still translated normally.
@@ -4008,7 +4132,8 @@ local function HookedSendChatMessage(msg, chatType, language, channel)
             -- Translation failed - send original
             DebugLog("Outgoing translation failed:", err)
             if originalAddMessage then
-                originalAddMessage(DEFAULT_CHAT_FRAME, "|cFFFF0000[WoWTranslate] Translation failed, sending original|r")
+                local reasonStr = (err and err ~= "") and (" (" .. tostring(err) .. ")") or ""
+                originalAddMessage(DEFAULT_CHAT_FRAME, "|cFFFF0000[WoWTranslate] Translation failed" .. reasonStr .. ", sending original|r")
             end
             originalSendChatMessage(queued.originalMsg, queued.chatType, queued.language, queued.channel)
         end
@@ -4356,6 +4481,45 @@ SlashCmdList["WOWTRANSLATE"] = function(msg)
         local rlActive, rlRemaining = WoWTranslate_API.GetRateLimitInfo()
         if rlActive then
             DEFAULT_CHAT_FRAME:AddMessage("  |cFFFF4444API backoff active:|r " .. rlRemaining .. "s remaining (use /wt reset to clear)")
+        end
+        local capiStr = CLASSIC_API_VERSION and ("v" .. tostring(CLASSIC_API_VERSION)) or "No"
+        local xpStr = "No"
+        local localeStr = GetLocale and GetLocale() or "unknown"
+        if type(UnitXP) == "function" then
+            local okTag, tag = pcall(UnitXP, "version", "tag")
+            if okTag and tag then
+                xpStr = tostring(tag)
+            elseif pcall(UnitXP, "nop", "nop") then
+                xpStr = "Yes"
+            end
+            local okLoc, locId = pcall(UnitXP, "gameLocale", "")
+            if okLoc and locId ~= nil then
+                local LOC_MAP = { [0]="enUS", [1]="koKR", [2]="frFR", [3]="deDE", [4]="zhCN", [5]="zhTW", [6]="esES" }
+                localeStr = (LOC_MAP[locId] or tostring(locId)) .. " (UnitXP)"
+            end
+        end
+        DEFAULT_CHAT_FRAME:AddMessage("  Mods: ClassicAPI=" .. capiStr .. " | UnitXP=" .. xpStr .. " | Locale=" .. localeStr)
+
+    elseif cmd == "prof" or cmd == "profile" then
+        if type(UpdateAddOnMemoryUsage) ~= "function" or type(GetAddOnMemoryUsage) ~= "function" then
+            DEFAULT_CHAT_FRAME:AddMessage("|cFFFF0000[WoWTranslate] /wt prof requires ClassicAPI v1.25+ C_Profiling APIs.|r")
+            return
+        end
+        UpdateAddOnMemoryUsage()
+        local hasCPU = (type(UpdateAddOnCPUUsage) == "function" and type(GetAddOnCPUUsage) == "function"
+                        and GetCVar and GetCVar("scriptProfile") == "1")
+        if hasCPU then UpdateAddOnCPUUsage() end
+        local targets = { "WoWTranslate", "DifficultBulletinBoard", "Meeting", "XyTracker" }
+        DEFAULT_CHAT_FRAME:AddMessage("|cFF00FFFF[WoWTranslate] Ecosystem Profiler (ClassicAPI):|r")
+        for i = 1, table.getn(targets) do
+            local name = targets[i]
+            local mem = GetAddOnMemoryUsage(name) or 0
+            if hasCPU then
+                local cpu = GetAddOnCPUUsage(name) or 0
+                DEFAULT_CHAT_FRAME:AddMessage(string.format("  %-24s  RAM: %7.1f KB  |  CPU: %7.2f ms", name, mem, cpu))
+            else
+                DEFAULT_CHAT_FRAME:AddMessage(string.format("  %-24s  RAM: %7.1f KB  |  CPU: (run /console scriptProfile 1 & /reload)", name, mem))
+            end
         end
 
     elseif cmd == "test" then

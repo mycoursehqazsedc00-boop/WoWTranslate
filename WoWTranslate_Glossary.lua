@@ -2378,6 +2378,60 @@ WoWTranslateGlossary["无人许"] = "nobody SR'd"
 WoWTranslateGlossary["不过2"] = "max 2 SRs"
 WoWTranslateGlossary["不过3"] = "max 3 SRs"
 WoWTranslateGlossary["包除外"] = "bag excluded"
+-- Real-world Turtle WoW CN World/Raid slang (mined from live WoWTranslate logs)
+WoWTranslateGlossary["来TND"] = "LF Tank/Healer/DPS"
+WoWTranslateGlossary["来TDN"] = "LF Tank/Healer/DPS"
+WoWTranslateGlossary["来TN"] = "LF Tank/Healer"
+WoWTranslateGlossary["来TD"] = "LF Tank/DPS"
+WoWTranslateGlossary["来DN"] = "LF Healer/DPS"
+WoWTranslateGlossary["来1T"] = "LF 1 Tank"
+WoWTranslateGlossary["来2T"] = "LF 2 Tanks"
+WoWTranslateGlossary["来T"] = "LF Tank"
+WoWTranslateGlossary["来t"] = "LF Tank"
+WoWTranslateGlossary["来N"] = "LF Healer"
+WoWTranslateGlossary["来D"] = "LF DPS"
+WoWTranslateGlossary["来各职业"] = "LF all classes"
+WoWTranslateGlossary["报位置"] = "whisper role/pos"
+WoWTranslateGlossary["开组"] = "forming group"
+WoWTranslateGlossary["开打"] = "starting soon"
+WoWTranslateGlossary["来的M"] = "whisper to join"
+WoWTranslateGlossary["来的m"] = "whisper to join"
+WoWTranslateGlossary["要的M"] = "whisper if interested"
+WoWTranslateGlossary["要的m"] = "whisper if interested"
+WoWTranslateGlossary["需要的M"] = "whisper if interested"
+WoWTranslateGlossary["需要的m"] = "whisper if interested"
+WoWTranslateGlossary["卖的M"] = "whisper if selling"
+WoWTranslateGlossary["卖的m"] = "whisper if selling"
+WoWTranslateGlossary["支持邮寄"] = "CoD/mail accepted"
+WoWTranslateGlossary["时光5+2"] = "CoT:BM 5+2"
+WoWTranslateGlossary["时光声望"] = "CoT:BM rep"
+WoWTranslateGlossary["时光队"] = "CoT:BM group"
+WoWTranslateGlossary["时光本"] = "CoT:BM"
+WoWTranslateGlossary["龙虎金"] = "ZG Raptor+Tiger+Jin'do"
+WoWTranslateGlossary["斜眼"] = "Jin'do's Evil Eye"
+WoWTranslateGlossary["邪眼"] = "Jin'do's Evil Eye"
+WoWTranslateGlossary["双小药"] = "2x consumes"
+WoWTranslateGlossary["材料全R"] = "all mats free roll"
+WoWTranslateGlossary["土脸"] = "Garr Binding"
+WoWTranslateGlossary["脸满"] = "Bindings HR/full"
+WoWTranslateGlossary["镰刀满"] = "Scythe HR/full"
+WoWTranslateGlossary["弩满"] = "Crossbow HR/full"
+WoWTranslateGlossary["包满"] = "bag HR/full"
+WoWTranslateGlossary["跳火大帝"] = "Lava Jump Emperor"
+WoWTranslateGlossary["跳火"] = "lava jump"
+WoWTranslateGlossary["牵马"] = "Baron mount run"
+WoWTranslateGlossary["尾团"] = "late-week raid"
+WoWTranslateGlossary["尾CD"] = "end-of-CD lockout"
+WoWTranslateGlossary["空CD"] = "fresh lockout"
+WoWTranslateGlossary["有CD"] = "already saved"
+WoWTranslateGlossary["声望队"] = "rep farm group"
+WoWTranslateGlossary["声望团"] = "rep farm raid"
+WoWTranslateGlossary["国际惯例"] = "standard loot rules"
+WoWTranslateGlossary["反对者已需"] = "Ironfoe HR"
+WoWTranslateGlossary["有杰德"] = "Jed is up"
+WoWTranslateGlossary["世界BOSS"] = "World Boss"
+WoWTranslateGlossary["后二"] = "last 2 bosses"
+WoWTranslateGlossary["头腿FM"] = "head/legs enchant"
 
 -- ============================================================================
 -- GLOSSARY LOOKUP FUNCTIONS
@@ -2433,6 +2487,23 @@ local tremove  = table.remove
 local tgetn    = table.getn
 local tsort    = table.sort
 local tconcat  = table.concat
+local twipe    = table.wipe -- ClassicAPI native C++ table.wipe fast-path (nil on stock 1.12)
+
+-- Reusable scratch arrays & candidate slot pool (non-re-entrant, avoids per-message GC churn)
+local scratchMatches    = {}
+local scratchCandidates = {}
+local scratchCandPool   = {}
+local scratchParts      = {}
+local scratchProtParts  = {}
+local prevMatchN, prevCandN, prevPartN, prevProtN = 0, 0, 0, 0
+
+local function ResetScratchArray(t, prevN)
+    if twipe then
+        twipe(t)
+    elseif prevN > 0 then
+        for i = prevN, 1, -1 do t[i] = nil end
+    end
+end
 
 local prefixBucketsCache = nil
 
@@ -2505,16 +2576,20 @@ local function GetPrefixBuckets()
                     bucket = {}
                     buckets[bKey] = bucket
                 end
+                local lastB = strbyte(k, klen)
+                local startsWide = strbyte(k, 1) > 127
+                local endsWide = lastB > 127
                 tinsert(bucket, {
                     key        = k,
                     keyLen     = klen,
                     leadLen    = clen,
                     nextByte   = (klen > clen) and strbyte(k, clen + 1) or nil,
-                    lastByte   = strbyte(k, klen),
+                    lastByte   = lastB,
                     rep        = v,
                     reqB       = reqB,
-                    startsWide = strbyte(k, 1) > 127,
-                    endsWide   = strbyte(k, klen) > 127,
+                    reqRightB  = (not reqB) and (not endsWide) and IsAsciiAlnum(lastB),
+                    startsWide = startsWide,
+                    endsWide   = endsWide,
                 })
             end
         end
@@ -2537,9 +2612,11 @@ function WoWTranslate_CheckGlossaryPartial(text, withItems)
     local buckets = GetPrefixBuckets()
     local isAlphanumeric = IsAsciiAlnum
 
-    local matches = {}
+    ResetScratchArray(scratchMatches, prevMatchN)
+    ResetScratchArray(scratchCandidates, prevCandN)
+    local matches = scratchMatches
     local matchCount = 0
-    local candidates = nil
+    local candidates = scratchCandidates
     local candCount = 0
     local textLen = strlen(text)
 
@@ -2575,19 +2652,28 @@ function WoWTranslate_CheckGlossaryPartial(text, withItems)
                         if isAlphanumeric(before) or isAlphanumeric(after) then
                             ok = false
                         end
+                    elseif e.reqRightB then
+                        local after = endPos < textLen and strbyte(text, endPos + 1) or nil
+                        if isAlphanumeric(after) then
+                            ok = false
+                        end
                     end
                     if ok and (e.keyLen == e.leadLen or strsub(text, pos, endPos) == e.key) then
-                        if not candidates then candidates = {} end
                         candCount = candCount + 1
-                        candidates[candCount] = {
-                            startPos    = pos,
-                            endPos      = endPos,
-                            key         = e.key,
-                            keyLen      = e.keyLen,
-                            replacement = e.rep,
-                            startsWide  = e.startsWide,
-                            endsWide    = e.endsWide,
-                        }
+                        local slot = scratchCandPool[candCount]
+                        if not slot then
+                            slot = {}
+                            scratchCandPool[candCount] = slot
+                        end
+                        slot.startPos    = pos
+                        slot.endPos      = endPos
+                        slot.key         = e.key
+                        slot.keyLen      = e.keyLen
+                        slot.replacement = e.rep
+                        slot.startsWide  = e.startsWide
+                        slot.endsWide    = e.endsWide
+                        slot.isItem      = nil
+                        candidates[candCount] = slot
                     end
                 end
             end
@@ -2634,18 +2720,23 @@ function WoWTranslate_CheckGlossaryPartial(text, withItems)
         end
     end
 
+    prevCandN = candCount
     if matchCount == 0 then
+        prevMatchN = 0
         return nil, nil
     end
+    prevMatchN = matchCount
 
     -- Reconstruct: paste untouched spans between replacements without per-call closures or temp tables.
     if matchCount > 1 then
         tsort(matches, CompareMatchStartPos)
     end
 
-    local parts = {}
+    ResetScratchArray(scratchParts, prevPartN)
+    ResetScratchArray(scratchProtParts, prevProtN)
+    local parts = scratchParts
     local partCount = 0
-    local protParts = {}
+    local protParts = scratchProtParts
     local protCount = 0
     local placeholders = {}
     local phIndex = 0
@@ -2722,7 +2813,9 @@ function WoWTranslate_CheckGlossaryPartial(text, withItems)
         protParts[protCount] = tail
     end
 
-    return tconcat(parts, ""), "glossary_partial", tconcat(protParts, ""), (phIndex > 0 and placeholders or nil)
+    prevPartN = partCount
+    prevProtN = protCount
+    return tconcat(parts, "", 1, partCount), "glossary_partial", tconcat(protParts, "", 1, protCount), (phIndex > 0 and placeholders or nil)
 end
 
 -- Main glossary check function - tries exact first, then partial

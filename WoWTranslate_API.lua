@@ -106,11 +106,31 @@ end
 -- TRANSLATION FUNCTIONS
 -- ============================================================================
 
+local PRIORITY_RANK = { LOW = 1, NORMAL = 2, HIGH = 3 }
+local scopeGenerations = {}
+
+-- Cancel all pending callbacks registered under a given scopeId (e.g. when a spoke closes its UI).
+-- Does not cancel the shared DLL request itself, so other active addons still receive the translation.
+function WoWTranslate_API.CancelScope(scopeId)
+    if not scopeId then return end
+    scopeGenerations[scopeId] = (scopeGenerations[scopeId] or 0) + 1
+end
+
+local function WrapScopedCallback(cb, scopeId)
+    if not cb or not scopeId then return cb end
+    local gen = scopeGenerations[scopeId] or 0
+    return function(translation, err)
+        if (scopeGenerations[scopeId] or 0) ~= gen then return end
+        cb(translation, err)
+    end
+end
+
 -- Request an async translation
 -- callback(translation, error) will be called when complete
 -- priority (optional): "HIGH" | "NORMAL" (default) | "LOW"
 -- "LOW" background callers (LFT, DBB, Meeting) leave 1 slot reserved for live player chat.
-function WoWTranslate_API.Translate(text, callback, fromLang, priority)
+-- scopeId (optional): spoke tag for bulk callback cancellation via WoWTranslate_API.CancelScope(scopeId).
+function WoWTranslate_API.Translate(text, callback, fromLang, priority, scopeId)
     if not dllAvailable then
         if callback then
             callback(nil, "DLL not available")
@@ -126,32 +146,40 @@ function WoWTranslate_API.Translate(text, callback, fromLang, priority)
     end
 
     fromLang = fromLang or "zh"
+    priority = priority or "NORMAL"
+    local wrappedCb = WrapScopedCallback(callback, scopeId)
     local toLang = WoWTranslateDB and WoWTranslateDB.incomingToLang or "en"
     local dedupKey = fromLang .. "\2" .. toLang .. "\2" .. text
 
     -- Deduplicate BEFORE checking queue capacity: attaching a callback to an already
     -- in-flight request for the same (fromLang, toLang, text) costs 0 DLL slots.
+    -- Hub v3.1: promote priority if a higher-priority caller attaches to a lower-priority request.
     local existingId = pendingTexts[dedupKey]
     if existingId then
         local existingReq = pendingRequests[existingId]
-        if existingReq and callback then
-            if existingReq.callback ~= callback then
-                if not existingReq.extraCallbacks then
-                    existingReq.extraCallbacks = { callback }
-                else
-                    local dup = false
-                    for i = 1, table.getn(existingReq.extraCallbacks) do
-                        if existingReq.extraCallbacks[i] == callback then
-                            dup = true
-                            break
+        if existingReq then
+            if (PRIORITY_RANK[priority] or 2) > (PRIORITY_RANK[existingReq.priority] or 2) then
+                existingReq.priority = priority
+            end
+            if wrappedCb then
+                if existingReq.callback ~= wrappedCb then
+                    if not existingReq.extraCallbacks then
+                        existingReq.extraCallbacks = { wrappedCb }
+                    else
+                        local dup = false
+                        for i = 1, table.getn(existingReq.extraCallbacks) do
+                            if existingReq.extraCallbacks[i] == wrappedCb then
+                                dup = true
+                                break
+                            end
+                        end
+                        if not dup then
+                            table.insert(existingReq.extraCallbacks, wrappedCb)
                         end
                     end
-                    if not dup then
-                        table.insert(existingReq.extraCallbacks, callback)
-                    end
                 end
+                return true, "dedup_attached"
             end
-            return true, "dedup_attached"
         end
         return false, "dedup"
     end
@@ -175,9 +203,10 @@ function WoWTranslate_API.Translate(text, callback, fromLang, priority)
 
     -- Store pending request
     pendingRequests[requestId] = {
-        callback = callback,
+        callback = wrappedCb,
         text = text,
         dedupKey = dedupKey,
+        priority = priority,
         timestamp = GetTime(),
         isOutgoing = false
     }
@@ -280,6 +309,14 @@ local function PollTranslations()
                     -- when translating from languages that have no contractions (e.g. Chinese),
                     -- producing "doesn' t" or "won'  t".  Strip the extra space(s).
                     translation = string.gsub(translation, "'%s+(%a)", "'%1")
+                    -- Decode any literal JSON Unicode escapes if leaked by MT/DLL
+                    if string.find(translation, "\\u00", 1, true) then
+                        translation = string.gsub(translation, "\\u003d", "=")
+                        translation = string.gsub(translation, "\\u003c", "<")
+                        translation = string.gsub(translation, "\\u003e", ">")
+                        translation = string.gsub(translation, "\\u0026", "&")
+                        translation = string.gsub(translation, "\\u0027", "'")
+                    end
                 end
 
                 if req.callback then
@@ -373,14 +410,21 @@ end
 
 -- Passive health check: re-ping DLL every 60s so we detect silent failure and
 -- keep the DLL's HTTP connection warm (prevents alt-tab stall).
-local healthCheckFrame = CreateFrame("Frame")
-healthCheckFrame:SetScript("OnUpdate", function()
-    healthCheckElapsed = healthCheckElapsed + arg1
-    if healthCheckElapsed >= HEALTH_CHECK_INTERVAL then
-        healthCheckElapsed = 0
+-- ClassicAPI fast-path: C_Timer.NewTicker (0 Lua OnUpdate calls per frame).
+if type(C_Timer) == "table" and type(C_Timer.NewTicker) == "function" then
+    C_Timer.NewTicker(HEALTH_CHECK_INTERVAL, function()
         WoWTranslate_API.CheckDLL() -- always; restores dllAvailable if DLL recovers
-    end
-end)
+    end)
+else
+    local healthCheckFrame = CreateFrame("Frame")
+    healthCheckFrame:SetScript("OnUpdate", function()
+        healthCheckElapsed = healthCheckElapsed + arg1
+        if healthCheckElapsed >= HEALTH_CHECK_INTERVAL then
+            healthCheckElapsed = 0
+            WoWTranslate_API.CheckDLL() -- always; restores dllAvailable if DLL recovers
+        end
+    end)
+end
 
 -- ============================================================================
 -- OUTGOING TRANSLATION (English -> Chinese)
