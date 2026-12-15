@@ -774,6 +774,65 @@ WoWTranslateGlossaryByLang.ko = {
     ["有杰德"] = "제드 젠",
     ["后二"] = "막넴 2보스",
     ["头腿FM"] = "머리/다리 마부",
+    -- Guild/Raid addon announcements & high-frequency slang (mined from 89MB guild log)
+    ["正在召唤"] = "소환 중",
+    ["请协助点击一下门"] = "소환문 클릭 부탁드립니다",
+    ["请协助点击"] = "클릭 부탁드립니다",
+    ["拾取报告"] = "루팅 보고",
+    ["队长拾取大师"] = "담당자 획득",
+    ["当前剩余分数"] = "현재 잔여 DKP",
+    ["来的带装等"] = "템렙/장비 귓",
+    ["来的报装等"] = "템렙/장비 귓",
+    ["带装等XY"] = "템렙+선입 귓",
+    ["带装等M"] = "템렙 귓",
+    ["带装等"] = "템렙 첨부",
+    ["带名片M"] = "직업/장비 귓",
+    ["带名片"] = "직업/장비 첨부",
+    ["极品不过2"] = "졸업템 최대 2선입",
+    ["极品不过3"] = "졸업템 최대 3선입",
+    ["龙吼居所"] = "용아귀 은신처",
+    ["门童"] = "열쇠/문따개",
+    ["独苗"] = "단독 클래스 (경쟁없음)",
+    ["满不回"] = "마감시 무답",
+    ["带XY"] = "선입 귓",
+    ["m我"] = "귓주세요",
+    ["清CD"] = "귀속 정리",
+    ["求FM"] = "마부 구함",
+    ["牵马队"] = "남작 마런 파티",
+    ["杀狗+王子"] = "혈장 서쪽 개+왕자",
+    ["只杀狗"] = "혈장 서쪽 개만",
+    ["来熊T"] = "야탱 구함",
+    ["来TNDPS"] = "탱/힐/딜 구함",
+    ["来d"] = "딜 구함",
+    ["来n"] = "힐 구함",
+    ["摸马"] = "남작 마런",
+    ["摸宝珠"] = "정의의 보주 파밍",
+    ["奥金CD"] = "아케이나이트 변환 쿨",
+    ["奥金cd"] = "아케이나이트 변환 쿨",
+    ["来老板"] = "손님 구함",
+    ["头腿1急速"] = "머리/다리 가속 1%",
+    ["1急速"] = "가속 1%",
+    ["空cd"] = "미귀속",
+    ["有cd"] = "귀속 있음",
+    ["尾cd"] = "막차 귀속",
+    ["清cd"] = "귀속 정리",
+    -- Greater Protection Potion full forms & cross-audit Turtle WoW slang
+    ["强效火焰防护药水"] = "상급 화염 보호 물약",
+    ["强效自然防护药水"] = "상급 자연 보호 물약",
+    ["强效暗影防护药水"] = "상급 암흑 보호 물약",
+    ["强效冰霜防护药水"] = "상급 냉기 보호 물약",
+    ["强效奥术防护药水"] = "상급 비전 보호 물약",
+    ["龙虎金豹"] = "줄구룹 랩터+호랑이+진도+표범",
+    ["SST"] = "흑마 탱",
+    ["要求赞扎"] = "잔자 필수",
+    ["双药"] = "풀도핑",
+    ["禁止双开"] = "멀티클라 금지",
+    ["眼神团"] = "마이크 없는 공대",
+    ["三龙"] = "검둥 3용",
+    ["高速车"] = "고속 파티",
+    ["效率团"] = "효율 공대",
+    ["效率"] = "효율/빠른",
+    ["不限"] = "제한 없음",
     -- AtlasLoot v4.2.3 curated Boss/Set/Event proper nouns
     ["塞尔德林"] = "텔드렌",
     ["黑色宝库"] = "검은 금고",
@@ -1559,6 +1618,65 @@ WoWTranslateGlossaryByLang.es = {
     ["有杰德"] = "Jed está vivo",
     ["后二"] = "últimos 2 jefes",
     ["头腿FM"] = "encantamiento cabeza/piernas",
+    -- Guild/Raid addon announcements & high-frequency slang (mined from 89MB guild log)
+    ["正在召唤"] = "Invocando",
+    ["请协助点击一下门"] = "por favor haz clic en el portal",
+    ["请协助点击"] = "por favor ayuda a hacer clic",
+    ["拾取报告"] = "Informe de botín",
+    ["队长拾取大师"] = "Maestro despojador",
+    ["当前剩余分数"] = "DKP restante actual",
+    ["来的带装等"] = "susurrar con ilvl/equipo",
+    ["来的报装等"] = "susurrar con ilvl/equipo",
+    ["带装等XY"] = "susurrar ilvl y SR",
+    ["带装等M"] = "susurrar con ilvl",
+    ["带装等"] = "con ilvl/equipo",
+    ["带名片M"] = "susurrar clase/equipo",
+    ["带名片"] = "mostrar clase/equipo",
+    ["极品不过2"] = "objetos BiS máx 2 SRs",
+    ["极品不过3"] = "objetos BiS máx 3 SRs",
+    ["龙吼居所"] = "Retiro Faucedraco",
+    ["门童"] = "abridor de puerta/llave",
+    ["独苗"] = "único de clase (sin competencia)",
+    ["满不回"] = "sin respuesta si está lleno",
+    ["带XY"] = "susurrar SR",
+    ["m我"] = "susúrrame",
+    ["清CD"] = "limpiar ID",
+    ["求FM"] = "busco encantamiento",
+    ["牵马队"] = "grupo montura Barón",
+    ["杀狗+王子"] = "La Masacre Oeste Perro+Príncipe",
+    ["只杀狗"] = "solo Perro (La Masacre Oeste)",
+    ["来熊T"] = "LF Tanque Oso",
+    ["来TNDPS"] = "LF Tanque/Sanador/DPS",
+    ["来d"] = "LF DPS",
+    ["来n"] = "LF Sanador",
+    ["摸马"] = "run montura Barón",
+    ["摸宝珠"] = "farmeo Orbes de Virtud",
+    ["奥金CD"] = "CD transmutar Arcanita",
+    ["奥金cd"] = "CD transmutar Arcanita",
+    ["来老板"] = "LF comprador",
+    ["头腿1急速"] = "cabeza/piernas +1% celeridad",
+    ["1急速"] = "+1% celeridad",
+    ["空cd"] = "sin ID (limpia)",
+    ["有cd"] = "ya tiene ID",
+    ["尾cd"] = "ID avanzada",
+    ["清cd"] = "limpiar ID",
+    -- Greater Protection Potion full forms & cross-audit Turtle WoW slang
+    ["强效火焰防护药水"] = "Poción de Protección contra el Fuego Superior",
+    ["强效自然防护药水"] = "Poción de Protección contra la Naturaleza Superior",
+    ["强效暗影防护药水"] = "Poción de Protección contra las Sombras Superior",
+    ["强效冰霜防护药水"] = "Poción de Protección contra la Escarcha Superior",
+    ["强效奥术防护药水"] = "Poción de Protección contra lo Arcano Superior",
+    ["龙虎金豹"] = "ZG Raptor+Tigre+Jin'do+Pantera",
+    ["SST"] = "Brujo Tanque",
+    ["要求赞扎"] = "Zanza requerido",
+    ["双药"] = "consumibles completos",
+    ["禁止双开"] = "sin multibox",
+    ["眼神团"] = "PUG sin voz",
+    ["三龙"] = "BWL 3 dracos",
+    ["高速车"] = "run rápido",
+    ["效率团"] = "raid eficiente",
+    ["效率"] = "eficiente/rápido",
+    ["不限"] = "sin requisitos",
     -- AtlasLoot v4.2.3 curated Boss/Set/Event proper nouns
     ["裂盾军需官"] = "Intendente del Escudo del Estigma",
     ["征服者派隆"] = "Maestro Supremo Pyron",
@@ -2490,8 +2608,16 @@ local ROLE_SLOT_ES = { T = " Tanque", t = " Tanque", H = " Healer", h = " Healer
 function WoWTranslate_PreprocessForLang(text, lang)
     if not text or text == "" or not lang then return text end
     local out = text
+    -- Normalize full-width ASCII (ＤＺ/ＬＲ/ＳＳ/ＦＭ/０-９) & ideographic space U+3000
+    if string.find(out, "\239\188", 1, true) or string.find(out, "\239\189", 1, true) or string.find(out, "\227\128\128", 1, true) then
+        out = string.gsub(out, "\227\128\128", " ")
+        out = string.gsub(out, "\239\188([\129-\191])", function(c) return string.char(string.byte(c) - 96) end)
+        out = string.gsub(out, "\239\189([\128-\158])", function(c) return string.char(string.byte(c) - 32) end)
+    end
     if lang == "ko" then
-        out = string.gsub(out, "(%d+)=(%d+)([%a]*)", function(a, b, tail)
+        out = string.gsub(out, "[Xx][Yy]%+%s*(%d+)", "선입+%1")
+        out = string.gsub(out, "[Xx][Yy]\229\138\160%s*(%d+)", "선입+%1")
+        local function replaceSlotKO(a, b, tail)
             local na, nb = tonumber(a), tonumber(b)
             if na and nb and na >= 1 and nb >= 1 and (na + nb) <= 40 then
                 if tail and tail ~= "" then
@@ -2503,7 +2629,9 @@ function WoWTranslate_PreprocessForLang(text, lang)
                 return na .. "/" .. (na + nb) .. " (" .. nb .. "명 구함)"
             end
             return a .. "=" .. b .. (tail or "")
-        end)
+        end
+        out = string.gsub(out, "(%d+)=(%d+)([%a]*)", replaceSlotKO)
+        out = string.gsub(out, "(%d+)\231\173\137(%d+)([%a]*)", replaceSlotKO)
         out = string.gsub(out, "(%d+)[Gg]([^%a])", "%1골드%2")
         out = string.gsub(out, "(%d+)[Gg]$", "%1골드")
         out = string.gsub(out, "(%d+)[Yy]([^%a])", "%1실버%2")
@@ -2512,7 +2640,9 @@ function WoWTranslate_PreprocessForLang(text, lang)
         out = ReplaceLangSlangNumber(out, "999", " 부활 부탁 ", false)
         out = ReplaceLangSlangNumber(out, "88",  " 수고하세요 ", true)
     elseif lang == "es" then
-        out = string.gsub(out, "(%d+)=(%d+)([%a]*)", function(a, b, tail)
+        out = string.gsub(out, "[Xx][Yy]%+%s*(%d+)", "SR+%1")
+        out = string.gsub(out, "[Xx][Yy]\229\138\160%s*(%d+)", "SR+%1")
+        local function replaceSlotES(a, b, tail)
             local na, nb = tonumber(a), tonumber(b)
             if na and nb and na >= 1 and nb >= 1 and (na + nb) <= 40 then
                 if tail and tail ~= "" then
@@ -2524,7 +2654,9 @@ function WoWTranslate_PreprocessForLang(text, lang)
                 return na .. "/" .. (na + nb) .. " (faltan " .. nb .. ")"
             end
             return a .. "=" .. b .. (tail or "")
-        end)
+        end
+        out = string.gsub(out, "(%d+)=(%d+)([%a]*)", replaceSlotES)
+        out = string.gsub(out, "(%d+)\231\173\137(%d+)([%a]*)", replaceSlotES)
         out = string.gsub(out, "(%d+)[Gg]([^%a])", "%1 oro%2")
         out = string.gsub(out, "(%d+)[Gg]$", "%1 oro")
         out = string.gsub(out, "(%d+)[Yy]([^%a])", "%1 plata%2")
@@ -3099,17 +3231,66 @@ end
 -- Restore "http://gl.wt/N" placeholders in Google Translate output back to exact glossary terms.
 -- Case-insensitive and whitespace-tolerant so Google sentence-initial capitalization ("Http://gl.wt/1")
 -- or inserted spaces ("http://gl.wt/ 1", "http: //gl .wt / 1") never leak URL prefixes.
-function WoWTranslate_RestoreGlossaryPlaceholders(text, placeholders)
+function WoWTranslate_RestoreGlossaryPlaceholders(text, placeholders, fallbackDirectText)
     if not text or not placeholders then return text end
+    local expected = table.getn(placeholders)
+    local restoredSet = nil
+    local restoredCount = 0
+    local function recordRestore(idx)
+        if not restoredSet then restoredSet = {} end
+        if not restoredSet[idx] then
+            restoredSet[idx] = true
+            restoredCount = restoredCount + 1
+        end
+    end
+
     local out = string.gsub(text, "[Hh][Tt][Tt][Pp][Ss]?%s*:%s*//%s*[Gg][Ll]%s*%.%s*[Ww][Tt]%s*/%s*(%d+)", function(idxStr)
-        local val = placeholders[tonumber(idxStr)]
-        return val or ("http://gl.wt/" .. idxStr)
+        local idx = tonumber(idxStr)
+        local val = idx and placeholders[idx]
+        if val then
+            recordRestore(idx)
+            return val
+        end
+        return "http://gl.wt/" .. idxStr
     end)
     -- Fallback if translator stripped the http:// scheme
     out = string.gsub(out, "[Gg][Ll]%s*%.%s*[Ww][Tt]%s*/%s*(%d+)", function(idxStr)
-        local val = placeholders[tonumber(idxStr)]
-        return val or ("gl.wt/" .. idxStr)
+        local idx = tonumber(idxStr)
+        local val = idx and placeholders[idx]
+        if val then
+            recordRestore(idx)
+            return val
+        end
+        return "gl.wt/" .. idxStr
     end)
+    -- Fallback if Google MT inverted a following noun between gl.wt/ and the index
+    -- (e.g. "http://gl.wt/3 队" -> "http://gl.wt/Team 3", "http://gl.wt/1 本" -> "http://gl.wt/version 1")
+    out = string.gsub(out, "[Hh][Tt][Tt][Pp][Ss]?%s*:%s*//%s*[Gg][Ll]%s*%.%s*[Ww][Tt]%s*/%s*([%a]+)%s+(%d+)", function(word, idxStr)
+        local idx = tonumber(idxStr)
+        local val = idx and placeholders[idx]
+        if val then
+            recordRestore(idx)
+            return val .. " " .. word
+        end
+        return "http://gl.wt/" .. word .. " " .. idxStr
+    end)
+    out = string.gsub(out, "[Gg][Ll]%s*%.%s*[Ww][Tt]%s*/%s*([%a]+)%s+(%d+)", function(word, idxStr)
+        local idx = tonumber(idxStr)
+        local val = idx and placeholders[idx]
+        if val then
+            recordRestore(idx)
+            return val .. " " .. word
+        end
+        return "gl.wt/" .. word .. " " .. idxStr
+    end)
+
+    -- Dropped-placeholder collapse guard (verified on 45 collapsed messages in real Google MT logs):
+    -- If Google Translate truncated the sentence and dropped >= half of the gl.wt/N placeholders,
+    -- fall back to the intact direct glossary text instead of showing a single truncated fragment.
+    if expected >= 2 and restoredCount * 2 <= expected and fallbackDirectText and fallbackDirectText ~= "" then
+        out = fallbackDirectText
+    end
+
     out = string.gsub(out, "%s+", " ")
     out = string.gsub(out, "^%s+", "")
     out = string.gsub(out, "%s+$", "")

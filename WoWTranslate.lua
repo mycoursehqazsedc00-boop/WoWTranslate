@@ -405,6 +405,26 @@ local function ReplaceRaidSizeEN(numStr)
     return numStr .. "\228\186\186"
 end
 
+-- Normalize full-width ASCII (U+FF01..U+FF5E, e.g. ＤＺ, ＬＲ, ＳＳ, ＦＭ, ０-９)
+-- and ideographic space (U+3000) to standard ASCII so glossary & numeric patterns match.
+local function NormalizeFullWidthASCII(text)
+    if not text or (not string.find(text, "\239\188", 1, true)
+                    and not string.find(text, "\239\189", 1, true)
+                    and not string.find(text, "\227\128\128", 1, true)) then
+        return text
+    end
+    text = string.gsub(text, "\227\128\128", " ") -- U+3000 ideographic space
+    -- U+FF01..U+FF3F: 0xEF 0xBC 0x81..0xBF -> ASCII (b3 - 96)
+    text = string.gsub(text, "\239\188([\129-\191])", function(c)
+        return string.char(string.byte(c) - 96)
+    end)
+    -- U+FF40..U+FF5E: 0xEF 0xBD 0x80..0x9E -> ASCII (b3 - 32)
+    text = string.gsub(text, "\239\189([\128-\158])", function(c)
+        return string.char(string.byte(c) - 32)
+    end)
+    return text
+end
+
 -- Pattern-based preprocessing for incoming CJK messages.
 -- Converts WoW-CN specific shorthands that the static glossary cannot handle.
 local function PreprocessIncoming(text)
@@ -414,6 +434,8 @@ local function PreprocessIncoming(text)
     text = string.gsub(text, "\227\128\130", ". ")   -- 。 U+3002
     text = string.gsub(text, "\239\188\129", "! ")   -- ！ U+FF01
     text = string.gsub(text, "\239\188\159", "? ")   -- ？ U+FF1F
+    -- Normalize full-width ASCII (ＤＺ/ＬＲ/ＳＳ/ＦＭ/０-９/＋/＝/～) & ideographic spaces
+    text = NormalizeFullWidthASCII(text)
     -- Compress repeated World-chat decoration spam (+++++, ~~~~, !!!!, ===2)
     -- so cache keys dedup across spam variants and ===2 feeds into =2 / role-slot rules.
     text = string.gsub(text, "%+%+%++", "++")
@@ -425,8 +447,16 @@ local function PreprocessIncoming(text)
     -- Soft-reserve bonus shorthand: "XY+2", "XY+4", "XY加4", "xy+4" -> "SR+2" / "SR+4"
     text = string.gsub(text, "[Xx][Yy]%+%s*(%d+)", "SR+%1")
     text = string.gsub(text, "[Xx][Yy]\229\138\160%s*(%d+)", "SR+%1")
-    -- Party slot shorthand: "3=2" -> "3/5 (need 2)", "4=1T" -> "4/5 (need 1 Tank)" (only valid party/raid sizes <= 40)
+    -- Party slot shorthand: "3=2" / "4等1" -> "3/5 (need 2)", "4=1T" -> "4/5 (need 1 Tank)"
+    -- Also handle missing-digit role shorthand: "4=T" -> "4/5 (need 1 Tank)", "4=N" -> "4/5 (need 1 Healer)"
+    text = string.gsub(text, "(%d+)=([TtNnDdHh])([^%a])", function(a, r, tail)
+        return ReplaceRoleSlotEN(a, "1", r) .. tail
+    end)
+    text = string.gsub(text, "(%d+)=([TtNnDdHh])$", function(a, r)
+        return ReplaceRoleSlotEN(a, "1", r)
+    end)
     text = string.gsub(text, "(%d+)=(%d+)([%a]*)", ReplaceRoleSlotEN)
+    text = string.gsub(text, "(%d+)\231\173\137(%d+)([%a]*)", ReplaceRoleSlotEN)
     -- Standalone "=1" / "=2" (preceded by space or non-ASCII CJK, not digit) -> "(need 1)"
     text = string.gsub(text, "([^%d=])=([1-9])([^%d%a])", "%1 (need %2)%3")
     text = string.gsub(text, "([^%d=])=([1-9])$", "%1 (need %2)")
@@ -2722,6 +2752,34 @@ local function IsAddonProtocolChannel(chanName)
     return ADDON_PROTOCOL_CHANNELS[string.lower(chanName)] == true
 end
 
+-- Standard English system/loot templates that only trigger CJK detection because
+-- a player's character name contains Chinese characters (e.g. "风干猛男 has joined the raid group").
+-- Skipping these avoids wasting hundreds of API calls per raid and mangling player names.
+local EN_SYSTEM_TEMPLATES = {
+    " has joined the raid group",
+    " has left the raid group",
+    " has joined the party",
+    " has left the party",
+    " has selected Need for:",
+    " has selected Greed for:",
+    " passed on:",
+    "You have invited ",
+    " receives loot:",
+    "You receive loot:",
+    " has come online",
+    " has gone offline",
+}
+
+local function IsEnglishSystemTemplate(msg)
+    if not msg or msg == "" then return false end
+    for i = 1, table.getn(EN_SYSTEM_TEMPLATES) do
+        if string.find(msg, EN_SYSTEM_TEMPLATES[i], 1, true) then
+            return true
+        end
+    end
+    return false
+end
+
 local function IsAddonProtocolPayload(msg)
     if not msg or msg == "" then return false end
     local c1 = string.byte(msg, 1)
@@ -2787,6 +2845,7 @@ end
 local function ResolveIncomingSyncInternal(rawText, saveGlossaryQuiet, overrideTargetLang)
     if not rawText or rawText == "" then return nil, "empty", nil end
     if IsAddonProtocolPayload(rawText) then return rawText, "addon_protocol", nil end
+    if IsEnglishSystemTemplate(rawText) then return rawText, "same_lang", nil end
     local targetLang = overrideTargetLang or (WoWTranslateDB and WoWTranslateDB.incomingToLang) or "en"
     local cacheKey = GetIncomingCacheKey(rawText, targetLang)
 
@@ -2826,6 +2885,7 @@ local function ResolveIncomingSyncInternal(rawText, saveGlossaryQuiet, overrideT
     local plainText = BuildTranslatableText(segments)
     local textToTranslate = plainText
     local glossaryPlaceholders = nil
+    local glossaryDirectText = nil
 
     if detectedLang == "en" then
         if targetLang == "zh" then
@@ -2852,6 +2912,7 @@ local function ResolveIncomingSyncInternal(rawText, saveGlossaryQuiet, overrideT
             if direct then
                 textToTranslate = protectedText or direct
                 glossaryPlaceholders = ph
+                glossaryDirectText = direct
             end
         end
     elseif targetLang == "en" then
@@ -2869,6 +2930,7 @@ local function ResolveIncomingSyncInternal(rawText, saveGlossaryQuiet, overrideT
                 end
                 textToTranslate = protectedText or direct
                 glossaryPlaceholders = ph
+                glossaryDirectText = direct
             end
         else
             plainText = PreprocessIncoming(plainText)
@@ -2887,6 +2949,7 @@ local function ResolveIncomingSyncInternal(rawText, saveGlossaryQuiet, overrideT
                     end
                     textToTranslate = protectedText or direct
                     glossaryPlaceholders = ph
+                    glossaryDirectText = direct
                 end
             end
         end
@@ -2908,6 +2971,7 @@ local function ResolveIncomingSyncInternal(rawText, saveGlossaryQuiet, overrideT
             end
             textToTranslate = protectedText or direct
             glossaryPlaceholders = ph
+            glossaryDirectText = direct
         end
     end
 
@@ -2918,6 +2982,7 @@ local function ResolveIncomingSyncInternal(rawText, saveGlossaryQuiet, overrideT
         segments             = segments,
         textToTranslate      = textToTranslate,
         glossaryPlaceholders = glossaryPlaceholders,
+        glossaryDirectText   = glossaryDirectText,
     }
     PutBurstMemo(cacheKey, nil, "need_api", apiCtx)
     return nil, "need_api", apiCtx
@@ -2953,7 +3018,7 @@ function WoWTranslate_ResolveOrQueue(rawText, callback, priority, scopeId)
     local ok, reason = WoWTranslate_API.Translate(ctx.textToTranslate, function(translation, err)
         if translation and translation ~= "" then
             if ctx.glossaryPlaceholders and WoWTranslate_RestoreGlossaryPlaceholders then
-                translation = WoWTranslate_RestoreGlossaryPlaceholders(translation, ctx.glossaryPlaceholders)
+                translation = WoWTranslate_RestoreGlossaryPlaceholders(translation, ctx.glossaryPlaceholders, ctx.glossaryDirectText)
             end
             WoWTranslate_CacheSave(ctx.cacheKey, translation)
             if callback then callback(ReconstructMessage(ctx.segments, translation), nil) end
@@ -3001,6 +3066,7 @@ local function LFT_TranslateField(entryId, rawText, isTitle)
 
     local textToTranslate = rawText
     local glossaryPlaceholders = nil
+    local glossaryDirectText = nil
     if targetLang == "en" then
         if detectedLang == "ko" and WoWTranslate_HasLangGlossary and WoWTranslate_HasLangGlossary("en", "ko") then
             local glossaryResult = WoWTranslate_CheckLangGlossaryExact(rawText, "en", "ko")
@@ -3018,6 +3084,7 @@ local function LFT_TranslateField(entryId, rawText, isTitle)
                 end
                 textToTranslate = protectedText or directText
                 glossaryPlaceholders = ph
+                glossaryDirectText = directText
             end
         else
             local preText = PreprocessIncoming(rawText)
@@ -3043,6 +3110,7 @@ local function LFT_TranslateField(entryId, rawText, isTitle)
                     end
                     textToTranslate = protectedPartial or partial
                     glossaryPlaceholders = ph
+                    glossaryDirectText = partial
                 end
             end
         end
@@ -3067,6 +3135,7 @@ local function LFT_TranslateField(entryId, rawText, isTitle)
                 end
                 textToTranslate = protectedText or directText
                 glossaryPlaceholders = ph
+                glossaryDirectText = directText
             end
         end
     end
@@ -3075,7 +3144,7 @@ local function LFT_TranslateField(entryId, rawText, isTitle)
     WoWTranslate_API.Translate(textToTranslate, function(translation, err)
         if translation and translation ~= "" then
             if glossaryPlaceholders and WoWTranslate_RestoreGlossaryPlaceholders then
-                translation = WoWTranslate_RestoreGlossaryPlaceholders(translation, glossaryPlaceholders)
+                translation = WoWTranslate_RestoreGlossaryPlaceholders(translation, glossaryPlaceholders, glossaryDirectText)
             end
             WoWTranslate_CacheSave(cacheKey, translation)
             LFT_ApplyTranslation(entryId, isTitle, translation)
@@ -3460,6 +3529,7 @@ local function HookChatFrames(force)
                             if not capturedArg1 or capturedArg1 == "" then FlushOriginal(); return end
                             if string.sub(capturedArg1, 1, 1) == "#" then FlushOriginal(); return end
                             if IsAddonProtocolPayload(capturedArg1) then FlushOriginal(); return end
+                            if isSystem and IsEnglishSystemTemplate(capturedArg1) then FlushOriginal(); return end
                             -- Strip any WoWTranslate prefix that another addon user prepended.
                             -- All prefix variants are [... WoWTranslate ...] — strip up to the
                             -- closing ] so the body is still translated normally.
@@ -3597,6 +3667,7 @@ local function HookChatFrames(force)
 
                             local textToTranslate = plainText
                             local glossaryPlaceholders = nil
+                            local glossaryDirectText = nil
                             if detectedLang == "en" then
                                 -- English source -> Chinese: apply EN→ZH outgoing glossary only when target is zh
                                 if incomingTargetLang == "zh" then
@@ -3631,6 +3702,7 @@ local function HookChatFrames(force)
                                     if directText then
                                         textToTranslate = protectedText or directText
                                         glossaryPlaceholders = ph
+                                        glossaryDirectText = directText
                                         DebugLog("Lang glossary protected (en->" .. incomingTargetLang .. "), sending to API")
                                     end
                                 end
@@ -3657,6 +3729,7 @@ local function HookChatFrames(force)
                                             end
                                             textToTranslate = protectedText or directText
                                             glossaryPlaceholders = ph
+                                            glossaryDirectText = directText
                                             DebugLog("Lang glossary protected (ko->en), sending to API")
                                         end
                                     else
@@ -3685,6 +3758,7 @@ local function HookChatFrames(force)
                                             end
                                             textToTranslate = protectedPartial or partialResult
                                             glossaryPlaceholders = ph
+                                            glossaryDirectText = partialResult
                                             DebugLog("Glossary protected (zh->en), sending to API")
                                         end
                                     end
@@ -3714,6 +3788,7 @@ local function HookChatFrames(force)
                                         end
                                         textToTranslate = protectedText or directText
                                         glossaryPlaceholders = ph
+                                        glossaryDirectText = directText
                                         DebugLog("Lang glossary protected (" .. incomingTargetLang .. "), sending to API")
                                     end
                                 end
@@ -3771,7 +3846,7 @@ local function HookChatFrames(force)
                                 end
                                 if translation and translation ~= "" then
                                     if glossaryPlaceholders and WoWTranslate_RestoreGlossaryPlaceholders then
-                                        translation = WoWTranslate_RestoreGlossaryPlaceholders(translation, glossaryPlaceholders)
+                                        translation = WoWTranslate_RestoreGlossaryPlaceholders(translation, glossaryPlaceholders, glossaryDirectText)
                                     end
                                     DebugLog("Translation:", string.sub(translation, 1, 50))
                                     translationErrWarnShown = false
@@ -3918,6 +3993,11 @@ local function HookedSendChatMessage(msg, chatType, language, channel)
     -- Handle nil chatType (WoW 1.12 compatibility)
     if not chatType then
         DebugLog("chatType is nil, sending original")
+        return originalSendChatMessage(msg, chatType, language, channel)
+    end
+
+    -- Never translate outgoing addon wire-protocol packets (e.g. Meeting:V:1.1.5, Meeting:C:..., PWB:...)
+    if IsAddonProtocolPayload(msg) then
         return originalSendChatMessage(msg, chatType, language, channel)
     end
 

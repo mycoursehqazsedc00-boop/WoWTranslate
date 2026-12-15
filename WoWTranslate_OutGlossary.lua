@@ -126,8 +126,6 @@ WoWTranslateOutGlossary["Darnassus"] = "达纳苏斯"
 -- ============================================================================
 WoWTranslateOutGlossary["LFG"] = "求组"
 WoWTranslateOutGlossary["lfg"] = "求组"
-WoWTranslateOutGlossary["LFM"] = "招人"
-WoWTranslateOutGlossary["lfm"] = "招人"
 WoWTranslateOutGlossary["LF1M"] = "4=1"
 WoWTranslateOutGlossary["lf1m"] = "4=1"
 WoWTranslateOutGlossary["PST"] = "私聊"
@@ -764,6 +762,14 @@ WoWTranslateOutGlossary["LBRS"] = "HX"
 WoWTranslateOutGlossary["lbrs"] = "HX"
 WoWTranslateOutGlossary["UBRS"] = "HS"
 WoWTranslateOutGlossary["ubrs"] = "HS"
+WoWTranslateOutGlossary["AQ"]   = "安其拉"
+WoWTranslateOutGlossary["aq"]   = "安其拉"
+WoWTranslateOutGlossary["AQ20"] = "废墟"
+WoWTranslateOutGlossary["aq20"] = "废墟"
+WoWTranslateOutGlossary["AQ40"] = "神殿"
+WoWTranslateOutGlossary["aq40"] = "神殿"
+WoWTranslateOutGlossary["Discord"] = "Discord"
+WoWTranslateOutGlossary["discord"] = "Discord"
 
 -- ============================================================================
 -- UTILITY & LFG
