@@ -833,6 +833,17 @@ WoWTranslateGlossaryByLang.ko = {
     ["效率团"] = "효율 공대",
     ["效率"] = "효율/빠른",
     ["不限"] = "제한 없음",
+    ["一需多贪"] = "1입찰 다그리드 (MS>OS)",
+    ["摸珠子"] = "정의의 보주 파밍",
+    ["时光3+2"] = "검은늪 3+2",
+    ["时光4+3"] = "검은늪 4+3",
+    ["时光沙子"] = "검은늪 모래",
+    ["+1吸血"] = "흡혈 +1%",
+    ["1吸血"] = "흡혈 +1%",
+    ["来1N"] = "힐 1명 구함",
+    ["来1D"] = "딜 1명 구함",
+    ["来FT"] = "부탱 구함",
+    ["来DPS"] = "딜러 구함",
     -- AtlasLoot v4.2.3 curated Boss/Set/Event proper nouns
     ["塞尔德林"] = "텔드렌",
     ["黑色宝库"] = "검은 금고",
@@ -1677,6 +1688,17 @@ WoWTranslateGlossaryByLang.es = {
     ["效率团"] = "raid eficiente",
     ["效率"] = "eficiente/rápido",
     ["不限"] = "sin requisitos",
+    ["一需多贪"] = "MS>OS (1 Necesidad, resto Codicia)",
+    ["摸珠子"] = "farmeo Orbes de Virtud",
+    ["时光3+2"] = "Ciénaga Negra 3+2",
+    ["时光4+3"] = "Ciénaga Negra 4+3",
+    ["时光沙子"] = "Arena Ciénaga Negra",
+    ["+1吸血"] = "+1% Vampirismo",
+    ["1吸血"] = "+1% Vampirismo",
+    ["来1N"] = "LF 1 Sanador",
+    ["来1D"] = "LF 1 DPS",
+    ["来FT"] = "LF Off-Tank",
+    ["来DPS"] = "LF DPS",
     -- AtlasLoot v4.2.3 curated Boss/Set/Event proper nouns
     ["裂盾军需官"] = "Intendente del Escudo del Estigma",
     ["征服者派隆"] = "Maestro Supremo Pyron",
@@ -2617,6 +2639,7 @@ function WoWTranslate_PreprocessForLang(text, lang)
     if lang == "ko" then
         out = string.gsub(out, "[Xx][Yy]%+%s*(%d+)", "선입+%1")
         out = string.gsub(out, "[Xx][Yy]\229\138\160%s*(%d+)", "선입+%1")
+        out = string.gsub(out, "\232\174\184%+%s*(%d+)", "선입+%1")
         local function replaceSlotKO(a, b, tail)
             local na, nb = tonumber(a), tonumber(b)
             if na and nb and na >= 1 and nb >= 1 and (na + nb) <= 40 then
@@ -2642,6 +2665,7 @@ function WoWTranslate_PreprocessForLang(text, lang)
     elseif lang == "es" then
         out = string.gsub(out, "[Xx][Yy]%+%s*(%d+)", "SR+%1")
         out = string.gsub(out, "[Xx][Yy]\229\138\160%s*(%d+)", "SR+%1")
+        out = string.gsub(out, "\232\174\184%+%s*(%d+)", "SR+%1")
         local function replaceSlotES(a, b, tail)
             local na, nb = tonumber(a), tonumber(b)
             if na and nb and na >= 1 and nb >= 1 and (na + nb) <= 40 then

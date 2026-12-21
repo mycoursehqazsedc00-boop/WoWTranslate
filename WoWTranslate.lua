@@ -444,9 +444,10 @@ local function PreprocessIncoming(text)
     text = string.gsub(text, "==+([1-9])", "=%1")
     -- Raid/party size shorthand: "10人" -> "10-man", "19人" -> "19-man", "24人" -> "24-man"
     text = string.gsub(text, "(%d+)\228\186\186", ReplaceRaidSizeEN)
-    -- Soft-reserve bonus shorthand: "XY+2", "XY+4", "XY加4", "xy+4" -> "SR+2" / "SR+4"
+    -- Soft-reserve bonus shorthand: "XY+2", "XY+4", "XY加4", "xy+4", "许+4" -> "SR+2" / "SR+4"
     text = string.gsub(text, "[Xx][Yy]%+%s*(%d+)", "SR+%1")
     text = string.gsub(text, "[Xx][Yy]\229\138\160%s*(%d+)", "SR+%1")
+    text = string.gsub(text, "\232\174\184%+%s*(%d+)", "SR+%1")
     -- Party slot shorthand: "3=2" / "4等1" -> "3/5 (need 2)", "4=1T" -> "4/5 (need 1 Tank)"
     -- Also handle missing-digit role shorthand: "4=T" -> "4/5 (need 1 Tank)", "4=N" -> "4/5 (need 1 Healer)"
     text = string.gsub(text, "(%d+)=([TtNnDdHh])([^%a])", function(a, r, tail)

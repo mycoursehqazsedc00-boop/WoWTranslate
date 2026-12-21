@@ -310,12 +310,13 @@ local function PollTranslations()
                     -- producing "doesn' t" or "won'  t".  Strip the extra space(s).
                     translation = string.gsub(translation, "'%s+(%a)", "'%1")
                     -- Decode any literal JSON Unicode escapes if leaked by MT/DLL
-                    if string.find(translation, "\\u00", 1, true) then
+                    if string.find(translation, "\\u", 1, true) then
                         translation = string.gsub(translation, "\\u003d", "=")
                         translation = string.gsub(translation, "\\u003c", "<")
                         translation = string.gsub(translation, "\\u003e", ">")
                         translation = string.gsub(translation, "\\u0026", "&")
                         translation = string.gsub(translation, "\\u0027", "'")
+                        translation = string.gsub(translation, "\\u200[bBcCdD]", "")
                     end
                 end
 
