@@ -2503,6 +2503,54 @@ WoWTranslateGlossary["来1N"] = "LF 1 Healer"
 WoWTranslateGlossary["来1D"] = "LF 1 DPS"
 WoWTranslateGlossary["来FT"] = "LF Off-Tank"
 WoWTranslateGlossary["来DPS"] = "LF DPS"
+-- Live-log mined Turtle WoW raid slang & collision guards (Dec 27)
+WoWTranslateGlossary["第一车"] = "Run #1"
+WoWTranslateGlossary["第1车"] = "Run #1"
+WoWTranslateGlossary["头车"] = "first run"
+WoWTranslateGlossary["第二车"] = "Run #2"
+WoWTranslateGlossary["第2车"] = "Run #2"
+WoWTranslateGlossary["第三车"] = "Run #3"
+WoWTranslateGlossary["第3车"] = "Run #3"
+WoWTranslateGlossary["尾车"] = "final run"
+WoWTranslateGlossary["12358+飞飞"] = "AQ20 12358+Ayamiss"
+WoWTranslateGlossary["12358飞飞"] = "AQ20 12358+Ayamiss"
+WoWTranslateGlossary["12358+FF"] = "AQ20 12358+Ayamiss"
+WoWTranslateGlossary["飞飞"] = "Ayamiss (AQ20)"
+WoWTranslateGlossary["蜜蜂书"] = "AQ20 Skill Book"
+WoWTranslateGlossary["午夜团"] = "late-night raid"
+WoWTranslateGlossary["下周见"] = "See you next week"
+WoWTranslateGlossary["最后1"] = "last 1"
+WoWTranslateGlossary["最后2"] = "last 2"
+WoWTranslateGlossary["最后3"] = "last 3"
+WoWTranslateGlossary["后2"] = "last 2 bosses"
+WoWTranslateGlossary["地板全ROLL"] = "all trash drops open roll"
+WoWTranslateGlossary["地板全R"] = "all trash drops open roll"
+WoWTranslateGlossary["地板都ROLL"] = "all trash drops open roll"
+WoWTranslateGlossary["地板R"] = "trash drops open roll"
+WoWTranslateGlossary["地板ROLL"] = "trash drops open roll"
+WoWTranslateGlossary["地板全"] = "all trash drops"
+WoWTranslateGlossary["龙虎"] = "ZG Raptor+Tiger"
+WoWTranslateGlossary["塞纳里奥议会"] = "Cenarion Circle"
+WoWTranslateGlossary["塞纳里奥"] = "Cenarion"
+WoWTranslateGlossary["眼神队"] = "no-voice PUG"
+WoWTranslateGlossary["杀狗王子"] = "DM West Dog+Prince"
+WoWTranslateGlossary["狗王子"] = "DM West Dog+Prince"
+WoWTranslateGlossary["杀狗"] = "kill hounds"
+WoWTranslateGlossary["极品不过二"] = "BiS items max 2 SRs"
+WoWTranslateGlossary["极品不过三"] = "BiS items max 3 SRs"
+WoWTranslateGlossary["黄图"] = "Gold/Legendary recipe"
+WoWTranslateGlossary["橙图"] = "Legendary recipe"
+WoWTranslateGlossary["紫图"] = "Epic recipe"
+WoWTranslateGlossary["58头"] = "Head of Ossirian (AQ20)"
+WoWTranslateGlossary["打信"] = "farm Twilight Texts"
+WoWTranslateGlossary["尾巴团"] = "late-week raid"
+WoWTranslateGlossary["XY密"] = "whisper SR"
+WoWTranslateGlossary["xy密"] = "whisper SR"
+WoWTranslateGlossary["带xy"] = "whisper SR"
+WoWTranslateGlossary["来tnd"] = "LF Tank/Healer/DPS"
+WoWTranslateGlossary["时光5+4"] = "CoT:BM 5+4"
+WoWTranslateGlossary["头腿100血"] = "head/legs +100 HP"
+WoWTranslateGlossary["头腿100生命"] = "head/legs +100 HP"
 -- AtlasLoot v4.2.3 curated Boss/Dungeon/Event proper nouns
 WoWTranslateGlossary["裂盾军需官"] = "Scarshield Quartermaster"
 WoWTranslateGlossary["征服者派隆"] = "Overmaster Pyron"
@@ -2589,8 +2637,12 @@ local EXACT_ONLY_PARTIAL_SKIP = {
     ["sr"] = true,
 }
 
+local hybridExpanded = false
+local EnsureHybridAsciiVariants
+
 -- Check glossary for exact match
 function WoWTranslate_CheckGlossaryExact(text)
+    if not hybridExpanded and EnsureHybridAsciiVariants then EnsureHybridAsciiVariants() end
     if WoWTranslateGlossary[text] then
         return WoWTranslateGlossary[text], "glossary_exact"
     end
@@ -2671,10 +2723,45 @@ local function CompareMatchStartPos(a, b)
     return a.startPos < b.startPos
 end
 
+-- Pure-ASCII case conversion (never touches UTF-8 bytes >= 128; safe under CNLocale.dll ACP 936)
+local function AsciiLowerOnly(s)
+    return string.gsub(s, "([A-Z])", function(c) return string.char(strbyte(c) + 32) end)
+end
+local function AsciiUpperOnly(s)
+    return string.gsub(s, "([a-z])", function(c) return string.char(strbyte(c) - 32) end)
+end
+
+-- Auto-register ASCII lowercase & UPPERCASE variants for hybrid CJK+ASCII keys
+-- (e.g. 空CD -> 空cd, 带XY -> 带xy, 来TND -> 来tnd) without touching pure-ASCII keys
+-- (preserves IF/if, AM/am distinction). Manual entries always take priority.
+EnsureHybridAsciiVariants = function()
+    if hybridExpanded then return end
+    hybridExpanded = true
+    local additions = {}
+    for k, v in pairs(WoWTranslateGlossary) do
+        local hasWide, hasAsciiAlpha = false, false
+        for i = 1, strlen(k) do
+            local b = strbyte(k, i)
+            if b > 127 then hasWide = true
+            elseif (b >= 65 and b <= 90) or (b >= 97 and b <= 122) then hasAsciiAlpha = true end
+        end
+        if hasWide and hasAsciiAlpha then
+            local lk = AsciiLowerOnly(k)
+            local uk = AsciiUpperOnly(k)
+            if lk ~= k and not WoWTranslateGlossary[lk] and not additions[lk] then additions[lk] = v end
+            if uk ~= k and not WoWTranslateGlossary[uk] and not additions[uk] then additions[uk] = v end
+        end
+    end
+    for k, v in pairs(additions) do
+        WoWTranslateGlossary[k] = v
+    end
+end
+
 local function GetPrefixBuckets()
     if prefixBucketsCache then
         return prefixBucketsCache
     end
+    EnsureHybridAsciiVariants()
     local buckets = {}
     for k, v in pairs(WoWTranslateGlossary) do
         if not EXACT_ONLY_PARTIAL_SKIP[k] then
@@ -2820,7 +2907,12 @@ function WoWTranslate_CheckGlossaryPartial(text, withItems)
                     local m = matches[mi]
                     if startPos <= m.endPos and endPos >= m.startPos then
                         if m.isItem and startPos <= m.startPos and endPos >= m.endPos and keyLen > (m.endPos - m.startPos + 1) then
-                            tremove(matches, mi)
+                            -- Manual shift instead of table.remove: avoids Lua 5.0 luaL_setn locking
+                            -- out-of-band array length on the reused scratchMatches table.
+                            for k = mi, matchCount - 1 do
+                                matches[k] = matches[k + 1]
+                            end
+                            matches[matchCount] = nil
                             matchCount = matchCount - 1
                         else
                             ok = false
@@ -2865,6 +2957,7 @@ function WoWTranslate_CheckGlossaryPartial(text, withItems)
     local prevLastByte = nil
     local prevIsRepl = false
     local prevEndsWide = false
+    local lastWasPh = false
 
     for i = 1, matchCount do
         local m = matches[i]
@@ -2886,8 +2979,12 @@ function WoWTranslate_CheckGlossaryPartial(text, withItems)
             end
             partCount = partCount + 1
             parts[partCount] = rawSpan
-            protCount = protCount + 1
-            protParts[protCount] = rawSpan
+            -- SVO adjacent gl.wt merge: only merge across 0-byte or pure-space gaps (never /, +, =, commas, or CJK)
+            if not (lastWasPh and string.find(rawSpan, "^%s+$")) then
+                protCount = protCount + 1
+                protParts[protCount] = rawSpan
+                lastWasPh = false
+            end
         end
 
         local rep = m.replacement
@@ -2910,10 +3007,15 @@ function WoWTranslate_CheckGlossaryPartial(text, withItems)
         partCount = partCount + 1
         parts[partCount] = rep
 
-        phIndex = phIndex + 1
-        placeholders[phIndex] = rep
-        protCount = protCount + 1
-        protParts[protCount] = " http://gl.wt/" .. phIndex .. " "
+        if lastWasPh and phIndex > 0 then
+            placeholders[phIndex] = placeholders[phIndex] .. " " .. rep
+        else
+            phIndex = phIndex + 1
+            placeholders[phIndex] = rep
+            protCount = protCount + 1
+            protParts[protCount] = " http://gl.wt/" .. phIndex .. " "
+            lastWasPh = true
+        end
         lastEnd = m.endPos
     end
 

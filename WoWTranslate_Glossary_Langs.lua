@@ -6,11 +6,24 @@
 -- Strictly Vanilla-Safe Lua 5.0.
 
 WoWTranslateGlossaryByLang = WoWTranslateGlossaryByLang or {}
+local LANG_BUILDERS = {}
+setmetatable(WoWTranslateGlossaryByLang, {
+    __index = function(t, k)
+        local builder = LANG_BUILDERS[k]
+        if builder then
+            LANG_BUILDERS[k] = nil
+            local tbl = builder()
+            rawset(t, k, tbl)
+            return tbl
+        end
+        return nil
+    end,
+})
 
 -- ============================================================================
 -- KOREAN GLOSSARY (Chinese WoW slang / Pinyin / Dungeons / Classes -> Korean)
 -- ============================================================================
-WoWTranslateGlossaryByLang.ko = {
+LANG_BUILDERS.ko = function() return {
     -- Classes & Specs (Chinese + Pinyin acronyms)
     ["防战"] = "방전",
     ["狂暴战"] = "분전",
@@ -844,6 +857,19 @@ WoWTranslateGlossaryByLang.ko = {
     ["来1D"] = "딜 1명 구함",
     ["来FT"] = "부탱 구함",
     ["来DPS"] = "딜러 구함",
+    ["黄图"] = "전설/황금 도안",
+    ["橙图"] = "전설 도안",
+    ["紫图"] = "영웅 도안",
+    ["58头"] = "오시리안의 머리 (안퀴20)",
+    ["打信"] = "황혼의 문서 파밍",
+    ["尾巴团"] = "막차 공대",
+    ["XY密"] = "선입 귓",
+    ["xy密"] = "선입 귓",
+    ["带xy"] = "선입 귓",
+    ["来tnd"] = "탱/힐/딜 구함",
+    ["时光5+4"] = "검은늪 5+4",
+    ["头腿100血"] = "머리/다리 체력 +100",
+    ["头腿100生命"] = "머리/다리 체력 +100",
     -- AtlasLoot v4.2.3 curated Boss/Set/Event proper nouns
     ["塞尔德林"] = "텔드렌",
     ["黑色宝库"] = "검은 금고",
@@ -867,12 +893,47 @@ WoWTranslateGlossaryByLang.ko = {
     ["蓝龙锁甲"] = "푸른용 쇠사슬 갑옷",
     ["黑龙锁甲"] = "검은용 쇠사슬 갑옷",
     ["需要兑换的奖励"] = "휘장",
-}
+    -- Live-log mined Turtle WoW raid slang & collision guards (Dec 27)
+    ["第一车"] = "1차 공대",
+    ["第1车"] = "1차 공대",
+    ["头车"] = "첫 공대",
+    ["第二车"] = "2차 공대",
+    ["第2车"] = "2차 공대",
+    ["第三车"] = "3차 공대",
+    ["第3车"] = "3차 공대",
+    ["尾车"] = "막차 공대",
+    ["12358+飞飞"] = "안퀴20 12358+아야미스",
+    ["12358飞飞"] = "안퀴20 12358+아야미스",
+    ["12358+FF"] = "안퀴20 12358+아야미스",
+    ["飞飞"] = "아야미스 (안퀴20)",
+    ["蜜蜂书"] = "안퀴20 스킬북",
+    ["午夜团"] = "심야 공대",
+    ["下周见"] = "다음 주에 봐요",
+    ["最后1"] = "마지막 1",
+    ["最后2"] = "마지막 2",
+    ["最后3"] = "마지막 3",
+    ["后2"] = "막보 2마리",
+    ["地板全ROLL"] = "일반몹 드랍 올주사위",
+    ["地板全R"] = "일반몹 드랍 올주사위",
+    ["地板都ROLL"] = "일반몹 드랍 올주사위",
+    ["地板R"] = "일반몹 드랍 주사위",
+    ["地板ROLL"] = "일반몹 드랍 주사위",
+    ["地板全"] = "일반몹 드랍 전부",
+    ["龙虎"] = "줄구룹 랩터+호랑이",
+    ["塞纳里奥议会"] = "세나리온 의회",
+    ["塞纳里奥"] = "세나리온",
+    ["眼神队"] = "마이크 없는 공대",
+    ["杀狗王子"] = "혈장 서쪽 개+왕자",
+    ["狗王子"] = "혈장 서쪽 개+왕자",
+    ["杀狗"] = "개 잡기",
+    ["极品不过二"] = "졸업템 최대 2선입",
+    ["极品不过三"] = "졸업템 최대 3선입",
+} end
 
 -- ============================================================================
 -- SPANISH GLOSSARY (Chinese WoW slang / Pinyin / Dungeons / Classes -> Spanish)
 -- ============================================================================
-WoWTranslateGlossaryByLang.es = {
+LANG_BUILDERS.es = function() return {
     -- Classes & Specs (Chinese + Pinyin acronyms)
     ["防战"] = "Guerrero Tanque",
     ["狂暴战"] = "Guerrero Furia",
@@ -1699,6 +1760,19 @@ WoWTranslateGlossaryByLang.es = {
     ["来1D"] = "LF 1 DPS",
     ["来FT"] = "LF Off-Tank",
     ["来DPS"] = "LF DPS",
+    ["黄图"] = "receta legendaria/dorada",
+    ["橙图"] = "receta legendaria",
+    ["紫图"] = "receta épica",
+    ["58头"] = "Cabeza de Osirio (AQ20)",
+    ["打信"] = "farmeo Textos Crepusculares",
+    ["尾巴团"] = "raid de fin de semana",
+    ["XY密"] = "susurrar SR",
+    ["xy密"] = "susurrar SR",
+    ["带xy"] = "susurrar SR",
+    ["来tnd"] = "LF Tanque/Sanador/DPS",
+    ["时光5+4"] = "Ciénaga Negra 5+4",
+    ["头腿100血"] = "cabeza/piernas +100 salud",
+    ["头腿100生命"] = "cabeza/piernas +100 salud",
     -- AtlasLoot v4.2.3 curated Boss/Set/Event proper nouns
     ["裂盾军需官"] = "Intendente del Escudo del Estigma",
     ["征服者派隆"] = "Maestro Supremo Pyron",
@@ -1742,12 +1816,47 @@ WoWTranslateGlossaryByLang.es = {
     ["古拉巴什竞技场"] = "El cofre pirata de Gurubashi",
     ["需要兑换的奖励"] = "Insignes de l'Aube / Croisade",
     ["装备需求表"] = "Lista deseada",
-}
+    -- Live-log mined Turtle WoW raid slang & collision guards (Dec 27)
+    ["第一车"] = "Run #1",
+    ["第1车"] = "Run #1",
+    ["头车"] = "primera run",
+    ["第二车"] = "Run #2",
+    ["第2车"] = "Run #2",
+    ["第三车"] = "Run #3",
+    ["第3车"] = "Run #3",
+    ["尾车"] = "última run",
+    ["12358+飞飞"] = "AQ20 12358+Ayamiss",
+    ["12358飞飞"] = "AQ20 12358+Ayamiss",
+    ["12358+FF"] = "AQ20 12358+Ayamiss",
+    ["飞飞"] = "Ayamiss (AQ20)",
+    ["蜜蜂书"] = "libro de clase AQ20",
+    ["午夜团"] = "raid nocturna",
+    ["下周见"] = "hasta la próxima semana",
+    ["最后1"] = "último 1",
+    ["最后2"] = "últimos 2",
+    ["最后3"] = "últimos 3",
+    ["后2"] = "últimos 2 jefes",
+    ["地板全ROLL"] = "todo botín de trash a dados",
+    ["地板全R"] = "todo botín de trash a dados",
+    ["地板都ROLL"] = "todo botín de trash a dados",
+    ["地板R"] = "botín de trash a dados",
+    ["地板ROLL"] = "botín de trash a dados",
+    ["地板全"] = "todo el botín de trash",
+    ["龙虎"] = "ZG Raptor+Tigre",
+    ["塞纳里奥议会"] = "Círculo Cenarion",
+    ["塞纳里奥"] = "Cenarion",
+    ["眼神队"] = "PUG sin voz",
+    ["杀狗王子"] = "La Masacre Oeste Perro+Príncipe",
+    ["狗王子"] = "La Masacre Oeste Perro+Príncipe",
+    ["杀狗"] = "matar perros",
+    ["极品不过二"] = "objetos BiS máx 2 SRs",
+    ["极品不过三"] = "objetos BiS máx 3 SRs",
+} end
 
 -- ============================================================================
 -- ENGLISH -> KOREAN GAMING ABBREVIATIONS (case-insensitive whole-word match)
 -- ============================================================================
-WoWTranslateGlossaryByLang.en_ko = {
+LANG_BUILDERS.en_ko = function() return {
     ["lfm"]   = "파티 모집",
     ["lfg"]   = "파티 구함",
     ["wts"]   = "팝니다",
@@ -1775,12 +1884,12 @@ WoWTranslateGlossaryByLang.en_ko = {
     ["grats"] = "축하합니다",
     ["mb"]    = "제 실수",
     ["inv"]   = "초대 부탁",
-}
+} end
 
 -- ============================================================================
 -- OUTGOING GLOSSARIES (KO -> EN/ZH and ES -> EN/ZH)
 -- ============================================================================
-WoWTranslateGlossaryByLang.out_ko_en = {
+LANG_BUILDERS.out_ko_en = function() return {
     ["방전"] = "Prot Warrior",
     ["분전"] = "Fury Warrior",
     ["무전"] = "Arms Warrior",
@@ -2122,9 +2231,9 @@ WoWTranslateGlossaryByLang.out_ko_en = {
     ["감사합니다"] = "thank you",
     ["로머 조심"] = "watch out patrol",
     ["죄송합니다"] = "sorry",
-}
+} end
 
-WoWTranslateGlossaryByLang.out_ko_zh = {
+LANG_BUILDERS.out_ko_zh = function() return {
     ["방전"] = "防战",
     ["분전"] = "狂暴战",
     ["전사"] = "战士",
@@ -2178,9 +2287,9 @@ WoWTranslateGlossaryByLang.out_ko_zh = {
     ["전멸"] = "灭团",
     ["팝니다"] = "出",
     ["삽니다"] = "收",
-}
+} end
 
-WoWTranslateGlossaryByLang.out_es_en = {
+LANG_BUILDERS.out_es_en = function() return {
     ["guerrero tanque"] = "Prot Warrior",
     ["guerrero furia"] = "Fury Warrior",
     ["guerrero"] = "Warrior",
@@ -2493,9 +2602,9 @@ WoWTranslateGlossaryByLang.out_es_en = {
     ["transfiguración"] = "Transmog",
     ["xp descansada"] = "rested XP",
     ["poner tienda"] = "drop a tent",
-}
+} end
 
-WoWTranslateGlossaryByLang.out_es_zh = {
+LANG_BUILDERS.out_es_zh = function() return {
     ["guerrero tanque"] = "防战",
     ["guerrero furia"] = "狂暴战",
     ["guerrero"] = "战士",
@@ -2529,12 +2638,12 @@ WoWTranslateGlossaryByLang.out_es_zh = {
     ["sin maná"] = "没蓝了",
     ["vendo"] = "出",
     ["compro"] = "收",
-}
+} end
 
 -- ============================================================================
 -- ENGLISH -> SPANISH GAMING ABBREVIATIONS (case-insensitive whole-word match)
 -- ============================================================================
-WoWTranslateGlossaryByLang.en_es = {
+LANG_BUILDERS.en_es = function() return {
     ["lfm"]   = "Busco gente para",
     ["lfg"]   = "Busco grupo para",
     ["wts"]   = "Vendo",
@@ -2562,7 +2671,7 @@ WoWTranslateGlossaryByLang.en_es = {
     ["grats"] = "felicidades",
     ["mb"]    = "mala mía",
     ["inv"]   = "invita",
-}
+} end
 
 -- ============================================================================
 -- PREPROCESSING FOR NON-ENGLISH TARGETS (X=Y party notation & currency)
@@ -2630,6 +2739,10 @@ local ROLE_SLOT_ES = { T = " Tanque", t = " Tanque", H = " Healer", h = " Healer
 function WoWTranslate_PreprocessForLang(text, lang)
     if not text or text == "" or not lang then return text end
     local out = text
+    -- Normalize mid-sentence CJK terminators to ", " so Google returns 1 JSON segment
+    out = string.gsub(out, "\227\128\130([^%s])", ", %1")
+    out = string.gsub(out, "\239\188\129([^%s])", ", %1")
+    out = string.gsub(out, "\239\188\159([^%s])", ", %1")
     -- Normalize full-width ASCII (ＤＺ/ＬＲ/ＳＳ/ＦＭ/０-９) & ideographic space U+3000
     if string.find(out, "\239\188", 1, true) or string.find(out, "\239\189", 1, true) or string.find(out, "\227\128\128", 1, true) then
         out = string.gsub(out, "\227\128\128", " ")
@@ -2639,7 +2752,9 @@ function WoWTranslate_PreprocessForLang(text, lang)
     if lang == "ko" then
         out = string.gsub(out, "[Xx][Yy]%+%s*(%d+)", "선입+%1")
         out = string.gsub(out, "[Xx][Yy]\229\138\160%s*(%d+)", "선입+%1")
+        out = string.gsub(out, "\232\174\184\230\132\191%+%s*(%d+)", "선입+%1")
         out = string.gsub(out, "\232\174\184%+%s*(%d+)", "선입+%1")
+        out = string.gsub(out, "\230\132\191%+%s*(%d+)", "선입+%1")
         local function replaceSlotKO(a, b, tail)
             local na, nb = tonumber(a), tonumber(b)
             if na and nb and na >= 1 and nb >= 1 and (na + nb) <= 40 then
@@ -2665,7 +2780,9 @@ function WoWTranslate_PreprocessForLang(text, lang)
     elseif lang == "es" then
         out = string.gsub(out, "[Xx][Yy]%+%s*(%d+)", "SR+%1")
         out = string.gsub(out, "[Xx][Yy]\229\138\160%s*(%d+)", "SR+%1")
+        out = string.gsub(out, "\232\174\184\230\132\191%+%s*(%d+)", "SR+%1")
         out = string.gsub(out, "\232\174\184%+%s*(%d+)", "SR+%1")
+        out = string.gsub(out, "\230\132\191%+%s*(%d+)", "SR+%1")
         local function replaceSlotES(a, b, tail)
             local na, nb = tonumber(a), tonumber(b)
             if na and nb and na >= 1 and nb >= 1 and (na + nb) <= 40 then
@@ -2819,6 +2936,13 @@ local function IsAsciiAlnum(b)
     return b and ((b >= 48 and b <= 57) or (b >= 65 and b <= 90) or (b >= 97 and b <= 122))
 end
 
+local function LangAsciiLowerOnly(s)
+    return strgsub(s, "([A-Z])", function(c) return strchar(strbyte(c) + 32) end)
+end
+local function LangAsciiUpperOnly(s)
+    return strgsub(s, "([a-z])", function(c) return strchar(strbyte(c) - 32) end)
+end
+
 local function LowerLatinAccentByte(c)
     local b = strbyte(c, 1)
     if b == 151 then return "\195" .. c end
@@ -2826,9 +2950,10 @@ local function LowerLatinAccentByte(c)
 end
 
 -- Lowercase ASCII + UTF-8 Latin-1 uppercase accented letters (ÁÉÍÓÚÜÑ: 195, 128..158 -> +32, except 151 ×)
+-- Uses pure-ASCII lowering so Windows CP1252/CP936 C locales cannot corrupt UTF-8 lead bytes (0xC3).
 -- Preserves exact UTF-8 byte offsets so startPos/endPos map 1:1 onto original text.
 local function LowerLatinUTF8(s)
-    local lowered = strlower(s)
+    local lowered = LangAsciiLowerOnly(s)
     if not strfind(lowered, "\195", 1, true) then return lowered end
     return (strgsub(lowered, "\195([\128-\158])", LowerLatinAccentByte))
 end
@@ -2915,10 +3040,37 @@ local function CompareLangMatchStartPos(a, b)
     return a.startPos < b.startPos
 end
 
+local langHybridExpanded = {}
+local function EnsureLangHybridAsciiVariants(tableKey, tbl)
+    if langHybridExpanded[tableKey] then return end
+    langHybridExpanded[tableKey] = true
+    local additions = {}
+    for k, v in pairs(tbl) do
+        local hasWide, hasAsciiAlpha = false, false
+        for i = 1, strlen(k) do
+            local b = strbyte(k, i)
+            if b > 127 then hasWide = true
+            elseif (b >= 65 and b <= 90) or (b >= 97 and b <= 122) then hasAsciiAlpha = true end
+        end
+        if hasWide and hasAsciiAlpha then
+            local lk = LangAsciiLowerOnly(k)
+            local uk = LangAsciiUpperOnly(k)
+            if lk ~= k and not tbl[lk] and not additions[lk] then additions[lk] = v end
+            if uk ~= k and not tbl[uk] and not additions[uk] then additions[uk] = v end
+        end
+    end
+    for k, v in pairs(additions) do
+        tbl[k] = v
+    end
+end
+
 local function GetLangPrefixBuckets(tableKey, caseInsensitive)
     local tbl = WoWTranslateGlossaryByLang[tableKey]
     if not tbl then return nil, nil end
     if not langPrefixBucketsCache[tableKey] then
+        if not caseInsensitive then
+            EnsureLangHybridAsciiVariants(tableKey, tbl)
+        end
         local isKoSrc = (tableKey == "out_ko_en" or tableKey == "out_ko_zh")
         local buckets = {}
         for k, v in pairs(tbl) do
@@ -2979,6 +3131,7 @@ function WoWTranslate_CheckLangGlossaryExact(text, targetLang, sourceLang)
     if not tk then return nil, nil end
     local tbl = WoWTranslateGlossaryByLang[tk]
     if not tbl then return nil, nil end
+    if not caseInsensitive then EnsureLangHybridAsciiVariants(tk, tbl) end
     local trimmed = strgsub(text, "^%s+", "")
     trimmed = strgsub(trimmed, "%s+$", "")
     local lookup = caseInsensitive and LowerLatinUTF8(trimmed) or trimmed
@@ -3113,7 +3266,12 @@ local function RunGlossaryMatch(text, tableKey, caseInsensitive, withItemPivot)
                     local m = matches[mi]
                     if startPos <= m.endPos and endPos >= m.startPos then
                         if m.isItem and startPos <= m.startPos and endPos >= m.endPos and keyLen > (m.endPos - m.startPos + 1) then
-                            tremove(matches, mi)
+                            -- Manual shift instead of table.remove: avoids Lua 5.0 luaL_setn locking
+                            -- out-of-band array length on the reused langScratchMatches table.
+                            for k = mi, matchCount - 1 do
+                                matches[k] = matches[k + 1]
+                            end
+                            matches[matchCount] = nil
                             matchCount = matchCount - 1
                         else
                             ok = false
@@ -3157,6 +3315,9 @@ local function RunGlossaryMatch(text, tableKey, caseInsensitive, withItemPivot)
     local prevLastByte = nil
     local prevIsRepl = false
     local prevEndsWide = false
+    -- Merge adjacent gl.wt placeholders ONLY for SVO target (es), NEVER for SOV target (ko)
+    local allowMerge = (tableKey == "es")
+    local lastWasPh = false
 
     for i = 1, matchCount do
         local m = matches[i]
@@ -3178,8 +3339,11 @@ local function RunGlossaryMatch(text, tableKey, caseInsensitive, withItemPivot)
             end
             directCount = directCount + 1
             directParts[directCount] = rawSpan
-            protCount = protCount + 1
-            protParts[protCount] = rawSpan
+            if not (allowMerge and lastWasPh and not m.isItem and string.find(rawSpan, "^%s+$")) then
+                protCount = protCount + 1
+                protParts[protCount] = rawSpan
+                lastWasPh = false
+            end
         end
 
         local rep = m.replacement
@@ -3205,11 +3369,15 @@ local function RunGlossaryMatch(text, tableKey, caseInsensitive, withItemPivot)
         if m.isItem then
             protCount = protCount + 1
             protParts[protCount] = " " .. rep .. " "
+            lastWasPh = false
+        elseif allowMerge and lastWasPh and phIndex > 0 then
+            placeholders[phIndex] = placeholders[phIndex] .. " " .. rep
         else
             phIndex = phIndex + 1
             placeholders[phIndex] = rep
             protCount = protCount + 1
             protParts[protCount] = " http://gl.wt/" .. phIndex .. " "
+            lastWasPh = allowMerge
         end
         lastEnd = m.endPos
     end

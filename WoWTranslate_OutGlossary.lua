@@ -6,6 +6,8 @@
 
 WoWTranslateOutGlossary = {}
 
+local outGlossaryLoaded = false
+local PopulateOutGlossary = function()
 -- ============================================================================
 -- RAIDS
 -- ============================================================================
@@ -770,6 +772,14 @@ WoWTranslateOutGlossary["AQ40"] = "神殿"
 WoWTranslateOutGlossary["aq40"] = "神殿"
 WoWTranslateOutGlossary["Discord"] = "Discord"
 WoWTranslateOutGlossary["discord"] = "Discord"
+WoWTranslateOutGlossary["Mount"] = "坐骑"
+WoWTranslateOutGlossary["mount"] = "坐骑"
+WoWTranslateOutGlossary["FM"] = "附魔"
+WoWTranslateOutGlossary["fm"] = "附魔"
+WoWTranslateOutGlossary["Tranq Shot"] = "宁神射击"
+WoWTranslateOutGlossary["tranq shot"] = "宁神射击"
+WoWTranslateOutGlossary["Tranquilizing Shot"] = "宁神射击"
+WoWTranslateOutGlossary["tranquilizing shot"] = "宁神射击"
 
 -- ============================================================================
 -- UTILITY & LFG
@@ -828,6 +838,16 @@ WoWTranslateOutGlossary["Inv pls"]          = "进组来"
 WoWTranslateOutGlossary["inv pls"]          = "进组来"
 WoWTranslateOutGlossary["Ready?"]           = "来不来？"
 WoWTranslateOutGlossary["ready?"]           = "来不来？"
+end
+
+local function EnsureOutGlossaryLoaded()
+    if outGlossaryLoaded then return end
+    outGlossaryLoaded = true
+    if PopulateOutGlossary then
+        PopulateOutGlossary()
+        PopulateOutGlossary = nil
+    end
+end
 
 -- ============================================================================
 -- OUTGOING GLOSSARY LOOKUP FUNCTIONS
@@ -871,6 +891,7 @@ end
 
 local function BuildOutGlossaryCache()
     if outBucketsCache then return end
+    EnsureOutGlossaryLoaded()
     local lowerMap = {}
     local buckets = {}
     for k, v in pairs(WoWTranslateOutGlossary) do
@@ -917,6 +938,7 @@ local function BuildOutGlossaryCache()
 end
 
 function WoWTranslate_CheckOutGlossaryExact(text)
+    EnsureOutGlossaryLoaded()
     if WoWTranslateOutGlossary[text] then
         return WoWTranslateOutGlossary[text]
     end
@@ -1025,6 +1047,7 @@ function WoWTranslate_CheckOutGlossaryPartial(text)
 end
 
 function WoWTranslate_GetOutGlossaryCount()
+    EnsureOutGlossaryLoaded()
     local count = 0
     for _ in pairs(WoWTranslateOutGlossary) do
         count = count + 1
