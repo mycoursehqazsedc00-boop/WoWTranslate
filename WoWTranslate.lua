@@ -22,22 +22,52 @@ local function IsPlayerAFK()
     end
     return playerIsAFK
 end
-local dllWarnShown = false
-local translationErrWarnShown = false
-local hookCallCount = 0         -- incremented every time any hook body executes
-
-local pendingMessages = {}
-local messageCounter = 0
-
--- Maps capturedArg1 (raw message text) -> {frame -> true}
--- Collects every chat frame that showed the original Chinese message so the async
--- translation callback can post to all of them.  Multiple frames fire the same
--- OnEvent for one message; dedup lets only the first reach the DLL, but all frames
--- that displayed the original must also show the translation.
-local frameTranslationTargets = {}
-local pendingReplaceByRaw = {}
-local pendingRawByTranslated = {}
-local wimLastUser, wimLastMsg, wimLastTime = nil, nil, 0
+-- Consolidated chat hook state (reduces top-level locals & keeps HookChatFrames upvalues well under Lua 5.0's 32 limit)
+local chatState = {
+    dllWarnShown            = false,
+    translationErrWarnShown = false,
+    hookCallCount           = 0,
+    pendingMessages         = {},
+    frameTranslationTargets = {},
+    pendingReplaceByRaw     = {},
+    pendingRawByTranslated  = {},
+    wimLastUser             = nil,
+    wimLastMsg              = nil,
+    wimLastTime             = 0,
+    EVENT_TO_CHANNEL = {
+        CHAT_MSG_SAY = "SAY",
+        CHAT_MSG_YELL = "YELL",
+        CHAT_MSG_WHISPER = "WHISPER",
+        CHAT_MSG_PARTY = "PARTY",
+        CHAT_MSG_GUILD = "GUILD",
+        CHAT_MSG_OFFICER = "GUILD",
+        CHAT_MSG_RAID = "RAID",
+        CHAT_MSG_RAID_LEADER = "RAID",
+        CHAT_MSG_RAID_WARNING = "RAID",
+        CHAT_MSG_BATTLEGROUND = "BATTLEGROUND",
+        CHAT_MSG_BATTLEGROUND_LEADER = "BATTLEGROUND",
+        CHAT_MSG_CHANNEL = "CHANNEL",
+        CHAT_MSG_HARDCORE = "HARDCORE",
+    },
+    SYSTEM_EVENTS = {
+        CHAT_MSG_SYSTEM = true,
+        CHAT_MSG_EMOTE = true,
+        CHAT_MSG_TEXT_EMOTE = true,
+        CHAT_MSG_MONSTER_SAY = true,
+        CHAT_MSG_MONSTER_YELL = true,
+        CHAT_MSG_MONSTER_EMOTE = true,
+        CHAT_MSG_MONSTER_WHISPER = true,
+        CHAT_MSG_CHANNEL_JOIN = true,
+        CHAT_MSG_CHANNEL_LEAVE = true,
+        CHAT_MSG_LOOT = true,
+        CHAT_MSG_MONEY = true,
+        CHAT_MSG_OPENING = true,
+        CHAT_MSG_SKILL = true,
+        CHAT_MSG_COMBAT_HONOR_GAIN = true,
+        CHAT_MSG_COMBAT_XP_GAIN = true,
+        CHAT_MSG_COMBAT_MISC_INFO = true,
+    },
+}
 
 -- Outgoing translation state
 local outgoingQueue = {}
@@ -64,47 +94,6 @@ local TRANSLATED_PREFIXES = {
     pt = "[Traduzido por WoWTranslate]",
 }
 local DEFAULT_PREFIX = "[Translated by WoWTranslate]"
-
--- Incoming channel detection state
-local currentIncomingChannel = nil
-local currentIsSystemEvent = false  -- True for system/emote/NPC events
-
-local EVENT_TO_CHANNEL = {
-    CHAT_MSG_SAY = "SAY",
-    CHAT_MSG_YELL = "YELL",
-    CHAT_MSG_WHISPER = "WHISPER",
-    CHAT_MSG_PARTY = "PARTY",
-    CHAT_MSG_GUILD = "GUILD",
-    CHAT_MSG_OFFICER = "GUILD",
-    CHAT_MSG_RAID = "RAID",
-    CHAT_MSG_RAID_LEADER = "RAID",
-    CHAT_MSG_RAID_WARNING = "RAID",
-    CHAT_MSG_BATTLEGROUND = "BATTLEGROUND",
-    CHAT_MSG_BATTLEGROUND_LEADER = "BATTLEGROUND",
-    CHAT_MSG_CHANNEL = "CHANNEL",
-    CHAT_MSG_HARDCORE = "HARDCORE",
-}
-
--- Events to skip translation for (system msgs, emotes, NPC speech, notifications)
--- Only these specific events are skipped; unknown events (like WHISPER_INFORM) still translate
-local SYSTEM_EVENTS = {
-    CHAT_MSG_SYSTEM = true,
-    CHAT_MSG_EMOTE = true,
-    CHAT_MSG_TEXT_EMOTE = true,
-    CHAT_MSG_MONSTER_SAY = true,
-    CHAT_MSG_MONSTER_YELL = true,
-    CHAT_MSG_MONSTER_EMOTE = true,
-    CHAT_MSG_MONSTER_WHISPER = true,
-    CHAT_MSG_CHANNEL_JOIN = true,
-    CHAT_MSG_CHANNEL_LEAVE = true,
-    CHAT_MSG_LOOT = true,
-    CHAT_MSG_MONEY = true,
-    CHAT_MSG_OPENING = true,
-    CHAT_MSG_SKILL = true,
-    CHAT_MSG_COMBAT_HONOR_GAIN = true,
-    CHAT_MSG_COMBAT_XP_GAIN = true,
-    CHAT_MSG_COMBAT_MISC_INFO = true,
-}
 
 local defaults = {
     enabled = true,
@@ -223,7 +212,9 @@ WoWTranslate_Trace = DebugLog
 -- Supports: zh (Chinese), ja (Japanese), ko (Korean), ru (Russian)
 -- For Latin-based languages (en, de, fr, es, pt): detects non-ASCII characters
 
-local function ContainsLanguageChars(text, lang)
+local ContainsLanguageChars, ContainsOutgoingTargetLanguage, PreprocessIncoming, PreprocessOutgoing, DetectSourceLanguage
+do
+ContainsLanguageChars = function(text, lang)
     if not text then return false end
 
     -- English: pure ASCII text with >= 4 alpha characters.
@@ -293,7 +284,7 @@ local function ContainsSourceLanguage(text)
 end
 
 -- Check if text contains outgoing target language (to prevent double-translation)
-local function ContainsOutgoingTargetLanguage(text)
+ContainsOutgoingTargetLanguage = function(text)
     if not text then return false end
     local targetLang = WoWTranslateDB and WoWTranslateDB.outgoingToLang or "zh"
     return ContainsLanguageChars(text, targetLang)
@@ -427,7 +418,7 @@ end
 
 -- Pattern-based preprocessing for incoming CJK messages.
 -- Converts WoW-CN specific shorthands that the static glossary cannot handle.
-local function PreprocessIncoming(text)
+PreprocessIncoming = function(text)
     if not text then return text end
     -- Keep multi-clause messages inside a single JSON sentence segment for the DLL parser:
     -- mid-sentence CJK terminators (followed by more text) become ", " instead of ". "/"! "/"?"
@@ -498,7 +489,7 @@ end
 
 -- Pattern-based preprocessing for outgoing English messages.
 -- Converts standard WoW EN currency notation to CN server notation before API.
-local function PreprocessOutgoing(text)
+PreprocessOutgoing = function(text)
     if not text then return text end
     local hasGold = (string.find(text, "%d+[gG]") ~= nil)
     -- Gold: Xg → XG
@@ -536,7 +527,7 @@ end
 
 -- Auto-detect which source language a message is in.
 -- Returns "zh", "ja", "ko", "ru", or nil if no supported language found.
-local function DetectSourceLanguage(text)
+DetectSourceLanguage = function(text)
     if not text then return nil end
     local enabled = (WoWTranslateDB and WoWTranslateDB.enabledSourceLangs)
                     or { zh=true, ja=true, ko=true, ru=true, en=true }
@@ -596,6 +587,7 @@ local function DetectSourceLanguage(text)
     end
     return nil
 end
+end
 
 -- ============================================================================
 -- HYPERLINK LOCALIZATION
@@ -603,10 +595,8 @@ end
 -- Parse hyperlinks and replace Chinese display names with English equivalents
 -- using the client's GetItemInfo() API
 
--- Queue for messages waiting on item cache
-local itemCacheQueue = {}
-local itemCacheCounter = 0
-
+local LocalizeHyperlink, SplitIntoSegments, HasTranslatableContent, StripColorCodes, BuildTranslatableText, ReconstructMessage
+do
 -- Hidden tooltip for forcing item cache population (lazy-created on demand)
 local itemCacheTooltip = nil
 
@@ -640,56 +630,6 @@ local function TriggerItemCache(itemId)
         pcall(tip.SetHyperlink, tip, itemString)
         DebugLog("Triggered cache for item:", itemId)
     end
-end
-
--- Extract all item IDs from a text string
-local function ExtractItemIds(text)
-    local itemIds = {}
-    local pos = 1
-
-    while pos <= string.len(text) do
-        -- Look for item links: |Hitem:ITEMID:
-        local linkStart = string.find(text, "|Hitem:", pos, true)
-        if not linkStart then
-            break
-        end
-
-        -- Find the item ID (numbers after "item:")
-        local idStart = linkStart + 7  -- length of "|Hitem:"
-        local idEnd = string.find(text, ":", idStart, true)
-        if idEnd then
-            local itemIdStr = string.sub(text, idStart, idEnd - 1)
-            local itemId = tonumber(itemIdStr)
-            DebugLog("Extracted item ID:", itemIdStr, "->", itemId or "INVALID")
-            if itemId then
-                table.insert(itemIds, itemId)
-            end
-        end
-
-        pos = linkStart + 1
-    end
-
-    DebugLog("Total item IDs extracted:", table.getn(itemIds))
-    return itemIds
-end
-
--- Check if all item IDs are cached, trigger cache for uncached ones
--- Returns: allCached (boolean), uncachedIds (table)
-local function CheckItemCache(itemIds, triggerCache)
-    local uncachedIds = {}
-
-    for _, itemId in ipairs(itemIds) do
-        local name = WoWTranslate_GetItemName(itemId)
-        if not name then
-            table.insert(uncachedIds, itemId)
-            -- Use SetHyperlink to force server to send item data
-            if triggerCache then
-                TriggerItemCache(itemId)
-            end
-        end
-    end
-
-    return table.getn(uncachedIds) == 0, uncachedIds
 end
 
 -- Parse a hyperlink to extract its components
@@ -796,7 +736,7 @@ end
 -- Localize a hyperlink by replacing the display text with the English name
 -- Currently supports: items (via GetItemInfo)
 -- Falls back to original if localization not available
-local function LocalizeHyperlink(link)
+LocalizeHyperlink = function(link)
     DebugLog("LocalizeHyperlink called:", string.sub(link, 1, 40))
 
     local linkType, linkData, displayText, colorCode = ParseHyperlink(link)
@@ -955,7 +895,7 @@ end
 
 -- Split message into segments: text and hyperlinks
 -- Returns array of {type="text"|"link", content=string}
-local function SplitIntoSegments(text)
+SplitIntoSegments = function(text)
     local segments = {}
     if not text or text == "" then return segments end
     -- Fast-path: ~95% of World chat messages contain no hyperlinks; skip regex scan
@@ -1025,7 +965,7 @@ local function IsEmoteOnly(text)
 end
 
 -- Check if any text segments contain source language characters
-local function HasTranslatableContent(segments)
+HasTranslatableContent = function(segments)
     for _, seg in ipairs(segments) do
         if seg.type == "text" then
             local lang = DetectSourceLanguage(seg.content)
@@ -1040,7 +980,7 @@ end
 -- Strip WoW color codes from text before sending to translation API.
 -- |cFFRRGGBB...text...|r sequences are not valid UTF-8 markup and confuse Google.
 -- The pipe character in translations would also break the requestId|result|error wire format.
-local function StripColorCodes(text)
+StripColorCodes = function(text)
     if not text then return text end
     -- Use "." (any char) instead of %x to avoid any pattern-class compatibility concerns.
     -- WoW color codes are always |c followed by exactly 8 hex characters.
@@ -1049,33 +989,9 @@ local function StripColorCodes(text)
     return result
 end
 
--- Split a fully-formatted chat line into header and message body.
--- The header is everything up to and including the first ": " separator
--- (e.g. "|cFF...[PlayerName]|r says: ").  The body is what follows.
--- If no separator is found the header is empty and body is the full text.
-local function SplitHeaderAndMessage(text)
-    local pos1 = string.find(text, ": ", 1, true)
-    local pos2 = string.find(text, "\239\188\154", 1, true) -- UTF-8 fullwidth colon
-    local pos3 = string.find(text, "\163\186", 1, true)     -- GBK colon
-
-    local bestPos = nil
-    local bestLen = 0
-    if pos1 then bestPos = pos1; bestLen = 2 end
-    if pos2 and (not bestPos or pos2 < bestPos) then bestPos = pos2; bestLen = 3 end
-    if pos3 and (not bestPos or pos3 < bestPos) then bestPos = pos3; bestLen = 2 end
-
-    if not bestPos then
-        return "", text
-    end
-
-    local header = string.sub(text, 1, bestPos + bestLen - 1)
-    local msg    = string.sub(text, bestPos + bestLen)
-    return header, msg
-end
-
 -- Build text to translate: only text segments, hyperlinks become URL placeholders
 -- URLs are preserved by Google Translate because they're recognized as web addresses
-local function BuildTranslatableText(segments)
+BuildTranslatableText = function(segments)
     local parts = {}
     local linkIndex = 0
 
@@ -1096,7 +1012,7 @@ local function BuildTranslatableText(segments)
 end
 
 -- Reconstruct message from translated text and original segments
-local function ReconstructMessage(segments, translatedText)
+ReconstructMessage = function(segments, translatedText)
     local result = {}
     local workText = translatedText
 
@@ -1145,6 +1061,7 @@ local function ReconstructMessage(segments, translatedText)
     end
 
     return workText
+end
 end
 
 -- ============================================================================
@@ -1597,6 +1514,8 @@ end
 -- ============================================================================
 -- TOOLTIP NAME TRANSLATION
 -- ============================================================================
+local HookTooltips
+do
 local wtTooltipFrame = nil
 local TOOLTIP_MAX_LINES = 30
 
@@ -1987,6 +1906,131 @@ local function UpdateTooltipPlayerNames(tooltip)
     end)
 end
 
+local function HookGameTooltip()
+    if not GameTooltip then return end
+    if GameTooltip.WoWTranslateTooltipHooked then return end
+    GameTooltip.WoWTranslateOrigSetUnit = GameTooltip.SetUnit
+    if GameTooltip.SetHyperlink then
+        GameTooltip.WoWTranslateOrigSetHyperlink = GameTooltip.SetHyperlink
+    end
+    GameTooltip.WoWTranslateTooltipHooked = true
+    local origSetUnit = GameTooltip.WoWTranslateOrigSetUnit
+    function GameTooltip:SetUnit(unit)
+        ClearTooltipNameHeader(GameTooltip)
+        GameTooltip.wtUnit = unit
+        GameTooltip.wtPlayerName = nil
+        GameTooltip.wtNameResolvePending = nil
+        if unit and UnitExists(unit) and UnitIsPlayer(unit) then
+            GameTooltip.wtPlayerName = UnitName(unit)
+        end
+        if origSetUnit then return origSetUnit(self, unit) end
+    end
+    if GameTooltip.WoWTranslateOrigSetHyperlink then
+        local origSetHyperlink = GameTooltip.WoWTranslateOrigSetHyperlink
+        function GameTooltip:SetHyperlink(link)
+            ClearTooltipNameHeader(GameTooltip)
+            GameTooltip.wtUnit = nil
+            GameTooltip.wtPlayerName = ParsePlayerHyperlink(link)
+            GameTooltip.wtNameResolvePending = nil
+            if origSetHyperlink then return origSetHyperlink(self, link) end
+        end
+    end
+    if not wtTooltipFrame then wtTooltipFrame = getglobal("WoWTranslateTooltipFrame") end
+    if not wtTooltipFrame then
+        wtTooltipFrame = CreateFrame("Frame", "WoWTranslateTooltipFrame", GameTooltip)
+        local function DeferUpdateGameTooltip()
+            if not TooltipIsShown(GameTooltip) then return end
+            if GameTooltip.wtAddedNameLine or GameTooltip.wtNameResolvePending then return end
+            UpdateTooltipPlayerNames(GameTooltip)
+        end
+        local function ArmTooltipDefer()
+            wtTooltipFrame.elapsed = 0
+            wtTooltipFrame:SetScript("OnUpdate", function()
+                if not TooltipIsShown(GameTooltip) then
+                    wtTooltipFrame.elapsed = 0
+                    wtTooltipFrame:SetScript("OnUpdate", nil)
+                    return
+                end
+                if GameTooltip.wtAddedNameLine or GameTooltip.wtNameResolvePending then
+                    wtTooltipFrame:SetScript("OnUpdate", nil)
+                    return
+                end
+                wtTooltipFrame.elapsed = wtTooltipFrame.elapsed + arg1
+                if wtTooltipFrame.elapsed < 0.4 then return end
+                wtTooltipFrame:SetScript("OnUpdate", nil)
+                DeferUpdateGameTooltip()
+            end)
+        end
+        wtTooltipFrame:SetScript("OnShow", function() ArmTooltipDefer() end)
+        if not GameTooltip.WoWTranslateOrigOnHide then
+            GameTooltip.WoWTranslateOrigOnHide = GameTooltip:GetScript("OnHide")
+        end
+        local origOnHide = GameTooltip.WoWTranslateOrigOnHide
+        GameTooltip:SetScript("OnHide", function()
+            ClearTooltipNameHeader(GameTooltip)
+            GameTooltip.wtUnit = nil
+            GameTooltip.wtPlayerName = nil
+            GameTooltip.wtNameResolvePending = nil
+            if origOnHide then origOnHide() end
+        end)
+    end
+end
+
+local function HookItemRefTooltip()
+    if not ItemRefTooltip then return end
+    if ItemRefTooltip.WoWTranslateTooltipHooked then return end
+    if ItemRefTooltip.SetHyperlink then
+        ItemRefTooltip.WoWTranslateOrigSetHyperlink = ItemRefTooltip.SetHyperlink
+    end
+    ItemRefTooltip.WoWTranslateTooltipHooked = true
+    if ItemRefTooltip.WoWTranslateOrigSetHyperlink then
+        local origSetHyperlink = ItemRefTooltip.WoWTranslateOrigSetHyperlink
+        function ItemRefTooltip:SetHyperlink(link)
+            ClearTooltipNameHeader(ItemRefTooltip)
+            ItemRefTooltip.wtUnit = nil
+            ItemRefTooltip.wtPlayerName = ParsePlayerHyperlink(link)
+            ItemRefTooltip.wtNameResolvePending = nil
+            if origSetHyperlink then return origSetHyperlink(self, link) end
+        end
+    end
+    local refFrame = getglobal("WoWTranslateItemRefTooltipFrame")
+    if not refFrame then
+        refFrame = CreateFrame("Frame", "WoWTranslateItemRefTooltipFrame", ItemRefTooltip)
+        refFrame:SetScript("OnShow", function()
+            refFrame.elapsed = 0
+            refFrame:SetScript("OnUpdate", function()
+                if not TooltipIsShown(ItemRefTooltip) then
+                    refFrame:SetScript("OnUpdate", nil); return
+                end
+                if ItemRefTooltip.wtAddedNameLine or ItemRefTooltip.wtNameResolvePending then
+                    refFrame:SetScript("OnUpdate", nil); return
+                end
+                refFrame.elapsed = refFrame.elapsed + arg1
+                if refFrame.elapsed < 0.25 then return end
+                refFrame:SetScript("OnUpdate", nil)
+                UpdateTooltipPlayerNames(ItemRefTooltip)
+            end)
+        end)
+        if not ItemRefTooltip.WoWTranslateOrigOnHide then
+            ItemRefTooltip.WoWTranslateOrigOnHide = ItemRefTooltip:GetScript("OnHide")
+        end
+        local refOrigOnHide = ItemRefTooltip.WoWTranslateOrigOnHide
+        ItemRefTooltip:SetScript("OnHide", function()
+            ClearTooltipNameHeader(ItemRefTooltip)
+            ItemRefTooltip.wtPlayerName = nil
+            ItemRefTooltip.wtNameResolvePending = nil
+            if refOrigOnHide then refOrigOnHide() end
+        end)
+    end
+end
+
+HookTooltips = function()
+    HookGameTooltip()
+    HookItemRefTooltip()
+    if wtNameplateScanStart then wtNameplateScanStart() end
+end
+end
+
 -- ============================================================================
 -- NAMEPLATE PLAYER NAME TRANSLATION
 -- ============================================================================
@@ -1994,6 +2038,7 @@ end
 -- Vanilla 3D-engine nameplate names cannot be intercepted; ShaguPlates is required.
 -- All behavior is gated on WoWTranslateDB.translateNameplates.
 
+do
 local function PlayerNameClassColorEnabled()
     return WoWTranslateDB and WoWTranslateDB.playerNameClassColor
 end
@@ -2586,6 +2631,7 @@ end
 -- Forward reference: allows WoWTranslate_SetTranslateNameplates to hook ShaguPlates
 -- when the feature is toggled on mid-session.
 wtNameplateScanStart = HookNameplates
+end
 
 -- ============================================================================
 -- GROUP FINDER (LFT) TRANSLATION
@@ -2863,6 +2909,8 @@ local function IsAddonProtocolPayload(msg)
 end
 
 -- Hub v3.2 Same-Frame / 2s Burst Memo (fixed O(1) ring pointer; no stale key eviction):
+local GetBurstMemo, PutBurstMemo
+do
 local BURST_MEMO_MAX = 16
 local BURST_MEMO_TTL = 2.0
 local burstMemo      = {}
@@ -2880,7 +2928,18 @@ function WoWTranslate_InvalidateBurstMemo(keyA, keyB)
     if keyB then burstMemo[keyB] = nil end
 end
 
-local function PutBurstMemo(memoKey, resolved, status, ctx)
+GetBurstMemo = function(memoKey)
+    local m = burstMemo[memoKey]
+    if not m then return nil end
+    local now = GetTime and GetTime() or 0
+    if (now - m.ts) <= BURST_MEMO_TTL then
+        return m
+    end
+    burstMemo[memoKey] = nil
+    return nil
+end
+
+PutBurstMemo = function(memoKey, resolved, status, ctx)
     local existing = burstMemo[memoKey]
     if existing then
         existing.ts = GetTime and GetTime() or 0
@@ -2902,6 +2961,7 @@ local function PutBurstMemo(memoKey, resolved, status, ctx)
         ctx      = ctx,
     }
 end
+end
 
 -- Unified single-pass sync resolver shared by LookupSync, ResolveOrQueue, and TranslateExternal.
 -- Returns:
@@ -2919,13 +2979,9 @@ local function ResolveIncomingSyncInternal(rawText, saveGlossaryQuiet, overrideT
     local cacheKey = GetIncomingCacheKey(rawText, targetLang)
 
     -- Fast-path: check 2s burst memo before re-running language/segment/glossary pipeline
-    local m = burstMemo[rawMemoKey]
+    local m = GetBurstMemo(rawMemoKey)
     if m then
-        local now = GetTime and GetTime() or 0
-        if (now - m.ts) <= BURST_MEMO_TTL then
-            return m.resolved, m.status, m.ctx
-        end
-        burstMemo[rawMemoKey] = nil
+        return m.resolved, m.status, m.ctx
     end
 
     local detectedLang = DetectSourceLanguage(rawText)
@@ -3183,131 +3239,6 @@ function WoWTranslate_SetTranslateGroupFinder(enabled)
 end
 
 -- ============================================================================
-local function HookGameTooltip()
-    if not GameTooltip then return end
-    if GameTooltip.WoWTranslateTooltipHooked then return end
-    GameTooltip.WoWTranslateOrigSetUnit = GameTooltip.SetUnit
-    if GameTooltip.SetHyperlink then
-        GameTooltip.WoWTranslateOrigSetHyperlink = GameTooltip.SetHyperlink
-    end
-    GameTooltip.WoWTranslateTooltipHooked = true
-    local origSetUnit = GameTooltip.WoWTranslateOrigSetUnit
-    function GameTooltip:SetUnit(unit)
-        ClearTooltipNameHeader(GameTooltip)
-        GameTooltip.wtUnit = unit
-        GameTooltip.wtPlayerName = nil
-        GameTooltip.wtNameResolvePending = nil
-        if unit and UnitExists(unit) and UnitIsPlayer(unit) then
-            GameTooltip.wtPlayerName = UnitName(unit)
-        end
-        if origSetUnit then return origSetUnit(self, unit) end
-    end
-    if GameTooltip.WoWTranslateOrigSetHyperlink then
-        local origSetHyperlink = GameTooltip.WoWTranslateOrigSetHyperlink
-        function GameTooltip:SetHyperlink(link)
-            ClearTooltipNameHeader(GameTooltip)
-            GameTooltip.wtUnit = nil
-            GameTooltip.wtPlayerName = ParsePlayerHyperlink(link)
-            GameTooltip.wtNameResolvePending = nil
-            if origSetHyperlink then return origSetHyperlink(self, link) end
-        end
-    end
-    if not wtTooltipFrame then wtTooltipFrame = getglobal("WoWTranslateTooltipFrame") end
-    if not wtTooltipFrame then
-        wtTooltipFrame = CreateFrame("Frame", "WoWTranslateTooltipFrame", GameTooltip)
-        local function DeferUpdateGameTooltip()
-            if not TooltipIsShown(GameTooltip) then return end
-            if GameTooltip.wtAddedNameLine or GameTooltip.wtNameResolvePending then return end
-            UpdateTooltipPlayerNames(GameTooltip)
-        end
-        local function ArmTooltipDefer()
-            wtTooltipFrame.elapsed = 0
-            wtTooltipFrame:SetScript("OnUpdate", function()
-                if not TooltipIsShown(GameTooltip) then
-                    wtTooltipFrame.elapsed = 0
-                    wtTooltipFrame:SetScript("OnUpdate", nil)
-                    return
-                end
-                if GameTooltip.wtAddedNameLine or GameTooltip.wtNameResolvePending then
-                    wtTooltipFrame:SetScript("OnUpdate", nil)
-                    return
-                end
-                wtTooltipFrame.elapsed = wtTooltipFrame.elapsed + arg1
-                if wtTooltipFrame.elapsed < 0.4 then return end
-                wtTooltipFrame:SetScript("OnUpdate", nil)
-                DeferUpdateGameTooltip()
-            end)
-        end
-        wtTooltipFrame:SetScript("OnShow", function() ArmTooltipDefer() end)
-        if not GameTooltip.WoWTranslateOrigOnHide then
-            GameTooltip.WoWTranslateOrigOnHide = GameTooltip:GetScript("OnHide")
-        end
-        local origOnHide = GameTooltip.WoWTranslateOrigOnHide
-        GameTooltip:SetScript("OnHide", function()
-            ClearTooltipNameHeader(GameTooltip)
-            GameTooltip.wtUnit = nil
-            GameTooltip.wtPlayerName = nil
-            GameTooltip.wtNameResolvePending = nil
-            if origOnHide then origOnHide() end
-        end)
-    end
-end
-
-local function HookItemRefTooltip()
-    if not ItemRefTooltip then return end
-    if ItemRefTooltip.WoWTranslateTooltipHooked then return end
-    if ItemRefTooltip.SetHyperlink then
-        ItemRefTooltip.WoWTranslateOrigSetHyperlink = ItemRefTooltip.SetHyperlink
-    end
-    ItemRefTooltip.WoWTranslateTooltipHooked = true
-    if ItemRefTooltip.WoWTranslateOrigSetHyperlink then
-        local origSetHyperlink = ItemRefTooltip.WoWTranslateOrigSetHyperlink
-        function ItemRefTooltip:SetHyperlink(link)
-            ClearTooltipNameHeader(ItemRefTooltip)
-            ItemRefTooltip.wtUnit = nil
-            ItemRefTooltip.wtPlayerName = ParsePlayerHyperlink(link)
-            ItemRefTooltip.wtNameResolvePending = nil
-            if origSetHyperlink then return origSetHyperlink(self, link) end
-        end
-    end
-    local refFrame = getglobal("WoWTranslateItemRefTooltipFrame")
-    if not refFrame then
-        refFrame = CreateFrame("Frame", "WoWTranslateItemRefTooltipFrame", ItemRefTooltip)
-        refFrame:SetScript("OnShow", function()
-            refFrame.elapsed = 0
-            refFrame:SetScript("OnUpdate", function()
-                if not TooltipIsShown(ItemRefTooltip) then
-                    refFrame:SetScript("OnUpdate", nil); return
-                end
-                if ItemRefTooltip.wtAddedNameLine or ItemRefTooltip.wtNameResolvePending then
-                    refFrame:SetScript("OnUpdate", nil); return
-                end
-                refFrame.elapsed = refFrame.elapsed + arg1
-                if refFrame.elapsed < 0.25 then return end
-                refFrame:SetScript("OnUpdate", nil)
-                UpdateTooltipPlayerNames(ItemRefTooltip)
-            end)
-        end)
-        if not ItemRefTooltip.WoWTranslateOrigOnHide then
-            ItemRefTooltip.WoWTranslateOrigOnHide = ItemRefTooltip:GetScript("OnHide")
-        end
-        local refOrigOnHide = ItemRefTooltip.WoWTranslateOrigOnHide
-        ItemRefTooltip:SetScript("OnHide", function()
-            ClearTooltipNameHeader(ItemRefTooltip)
-            ItemRefTooltip.wtPlayerName = nil
-            ItemRefTooltip.wtNameResolvePending = nil
-            if refOrigOnHide then refOrigOnHide() end
-        end)
-    end
-end
-
-local function HookTooltips()
-    HookGameTooltip()
-    HookItemRefTooltip()
-    HookNameplates()
-end
-
--- ============================================================================
 -- OUTGOING TOGGLE BUTTON
 -- ============================================================================
 local outgoingButton = nil
@@ -3389,6 +3320,8 @@ end
 -- ClassicAPI v1.26.2+ zero-closure in-place chat line transformers.
 -- Strictly Vanilla Lua 5.0 (no `...` vararg expressions) and avoids trailing nil returns
 -- so ClassicAPI C++ StoreExtras never allocates empty registry tables.
+local ReplaceChatLineInPlace
+do
 local wtReplaceTargetText  = nil
 local wtReplaceNewText     = nil
 local wtReplaceMaxMatches  = 1
@@ -3409,7 +3342,7 @@ local function WtReplaceApply(text, r, g, b, id, holdTime)
     return wtReplaceNewText, r, g, b
 end
 
-local function ReplaceChatLineInPlace(frame, targetText, newText, maxMatches)
+ReplaceChatLineInPlace = function(frame, targetText, newText, maxMatches)
     if not frame or not targetText or targetText == "" or not newText then return 0 end
     if type(frame.TransformMessages) ~= "function" then return 0 end
     wtReplaceTargetText = targetText
@@ -3473,6 +3406,7 @@ function WoWTranslate_RewriteFixedChatLines(rawSource, oldTranslation, newTransl
     wtFixNewBody = nil
     return total
 end
+end
 
 -- ============================================================================
 -- force=true clears WoWTranslateHooked so all frames are re-hooked (used by /wt reset).
@@ -3499,19 +3433,7 @@ local function HookChatFrames(force)
                     frame.WoWTranslate_OrigScript = origScript  -- persist for safe re-hook
                     frame.WoWTranslateHooked = true
 
-                    local wrapperFunc = function()
-                        hookCallCount = hookCallCount + 1
-
-                        -- Capture event globals before origScript may clobber them
-                        local capturedEvent = event
-                        local capturedArg1  = arg1
-                        local capturedArg2  = arg2
-                        local capturedArg4  = arg4  -- channel name string for CHAT_MSG_CHANNEL
-                        local capturedThis  = this
-
-                        -- Wrap in pcall: an unhandled Lua error in a SetScript handler
-                        -- silently disables it in WoW 1.12. Capture the error for debug.
-                        local _ok, _err = pcall(function()
+local function RunChatFrameOnEvent(capturedThis, capturedEvent, capturedArg1, capturedArg2, capturedArg4, origScript)
                             -- Let WoW's own filter decide: if origScript didn't add a message
                             -- to this frame (filtered out), don't add a translation either.
 							-- Primary: shadow AddMessage on the frame instance to detect the call
@@ -3615,8 +3537,8 @@ local function HookChatFrames(force)
                                 end
                             end
 
-                            local channel  = EVENT_TO_CHANNEL[capturedEvent]
-                            local isSystem = SYSTEM_EVENTS[capturedEvent]
+                            local channel  = chatState.EVENT_TO_CHANNEL[capturedEvent]
+                            local isSystem = chatState.SYSTEM_EVENTS[capturedEvent]
                             if not channel and not isSystem then FlushOriginal(); return end
                             if isSystem and not WoWTranslateDB.translateSystemMessages then FlushOriginal(); return end
 
@@ -3669,12 +3591,12 @@ local function HookChatFrames(force)
                                    type(WIM_PostMessage) == "function" and
                                    capturedArg2 and capturedArg2 ~= "" then
                                     local nowWim = GetTime()
-                                    if capturedArg2 == wimLastUser and capturedArg1 == wimLastMsg and (nowWim - wimLastTime) < 0.25 then
+                                    if capturedArg2 == chatState.wimLastUser and capturedArg1 == chatState.wimLastMsg and (nowWim - chatState.wimLastTime) < 0.25 then
                                         return
                                     end
-                                    wimLastUser = capturedArg2
-                                    wimLastMsg  = capturedArg1
-                                    wimLastTime = nowWim
+                                    chatState.wimLastUser = capturedArg2
+                                    chatState.wimLastMsg  = capturedArg1
+                                    chatState.wimLastTime = nowWim
                                     wimWhisperUser = capturedArg2
                                 else
                                     FlushOriginal(); return
@@ -3682,13 +3604,13 @@ local function HookChatFrames(force)
                             end
 
                             local incomingTargetLang = (WoWTranslateDB and WoWTranslateDB.incomingToLang) or "en"
-                            local isSecondaryFrame = (not wimWhisperUser) and (frameTranslationTargets[capturedArg1] ~= nil)
+                            local isSecondaryFrame = (not wimWhisperUser) and (chatState.frameTranslationTargets[capturedArg1] ~= nil)
                             if not wimWhisperUser then
-                                if not frameTranslationTargets[capturedArg1] then
-                                    frameTranslationTargets[capturedArg1] = {}
+                                if not chatState.frameTranslationTargets[capturedArg1] then
+                                    chatState.frameTranslationTargets[capturedArg1] = {}
                                 end
-                                if not frameTranslationTargets[capturedArg1][capturedThis] then
-                                    frameTranslationTargets[capturedArg1][capturedThis] = true
+                                if not chatState.frameTranslationTargets[capturedArg1][capturedThis] then
+                                    chatState.frameTranslationTargets[capturedArg1][capturedThis] = true
                                 end
                             end
 
@@ -3696,7 +3618,7 @@ local function HookChatFrames(force)
                             local resolved, resolveStatus, ctx = ResolveIncomingSyncInternal(capturedArg1, isSecondaryFrame, incomingTargetLang, not isSystem)
                             if resolved and (resolveStatus == "cache" or resolveStatus == "glossary") then
                                 DebugLog("Resolved sync (" .. resolveStatus .. ")")
-                                frameTranslationTargets[capturedArg1] = nil
+                                chatState.frameTranslationTargets[capturedArg1] = nil
                                 -- Resolved name/guild; set by ResolveNamesAndPost before BuildWTMsg.
                                 local resolvedSenderName = capturedArg2
                                 local resolvedGuildName  = nil
@@ -3733,7 +3655,7 @@ local function HookChatFrames(force)
                             end
                             if resolveStatus ~= "need_api" or not ctx then
                                 if not isSecondaryFrame then
-                                    frameTranslationTargets[capturedArg1] = nil
+                                    chatState.frameTranslationTargets[capturedArg1] = nil
                                 end
                                 FlushOriginal(); return
                             end
@@ -3789,10 +3711,10 @@ local function HookChatFrames(force)
 
                             if not WoWTranslate_API or not WoWTranslate_API.IsAvailable() then
                                 if not isSecondaryFrame then
-                                    frameTranslationTargets[capturedArg1] = nil
+                                    chatState.frameTranslationTargets[capturedArg1] = nil
                                 end
-                                if not dllWarnShown then
-                                    dllWarnShown = true
+                                if not chatState.dllWarnShown then
+                                    chatState.dllWarnShown = true
                                     capturedThis:AddMessage("|cFFFFFF00[WoWTranslate] DLL not connected - run /wt status|r")
                                 end
                                 FlushOriginal(); return
@@ -3806,8 +3728,8 @@ local function HookChatFrames(force)
                             local replacePendingData = nil
                             if pendingArgs then
                                 local storedText, leadPrefix = FlushOriginalForInPlaceTransform()
-                                if storedText and not wimWhisperUser and frameTranslationTargets[capturedArg1] then
-                                    local existing = frameTranslationTargets[capturedArg1][capturedThis]
+                                if storedText and not wimWhisperUser and chatState.frameTranslationTargets[capturedArg1] then
+                                    local existing = chatState.frameTranslationTargets[capturedArg1][capturedThis]
                                     if type(existing) == "table" and existing.storedText then
                                         if existing.storedText == storedText then
                                             existing.count = (existing.count or 1) + 1
@@ -3820,7 +3742,7 @@ local function HookChatFrames(force)
                                             })
                                         end
                                     else
-                                        frameTranslationTargets[capturedArg1][capturedThis] = {
+                                        chatState.frameTranslationTargets[capturedArg1][capturedThis] = {
                                             storedText = storedText,
                                             leadPrefix = leadPrefix,
                                             count = 1,
@@ -3844,13 +3766,13 @@ local function HookChatFrames(force)
                             -- exact message, it will post to every registered frame in frameTranslationTargets.
                             -- Do NOT attach a second chat callback via dedup_attached (which would double-post
                             -- onto DEFAULT_CHAT_FRAME once frame 1 clears frameTranslationTargets).
-                            if pendingRawByTranslated[textToTranslate] == capturedArg1 then
+                            if chatState.pendingRawByTranslated[textToTranslate] == capturedArg1 then
                                 if replacePendingKey and replacePendingData then
-                                    pendingMessages[replacePendingKey] = replacePendingData
-                                    if not pendingReplaceByRaw[capturedArg1] then
-                                        pendingReplaceByRaw[capturedArg1] = {}
+                                    chatState.pendingMessages[replacePendingKey] = replacePendingData
+                                    if not chatState.pendingReplaceByRaw[capturedArg1] then
+                                        chatState.pendingReplaceByRaw[capturedArg1] = {}
                                     end
-                                    table.insert(pendingReplaceByRaw[capturedArg1], replacePendingKey)
+                                    table.insert(chatState.pendingReplaceByRaw[capturedArg1], replacePendingKey)
                                 end
                                 return
                             end
@@ -3860,30 +3782,30 @@ local function HookChatFrames(force)
                             local callbackHandled = false
                             local apiQueued, apiReason = WoWTranslate_API.Translate(textToTranslate, function(translation, err)
                                 callbackHandled = true
-                                if pendingRawByTranslated[textToTranslate] == capturedArg1 then
-                                    pendingRawByTranslated[textToTranslate] = nil
+                                if chatState.pendingRawByTranslated[textToTranslate] == capturedArg1 then
+                                    chatState.pendingRawByTranslated[textToTranslate] = nil
                                 end
                                 if translation and translation ~= "" then
                                     if glossaryPlaceholders and WoWTranslate_RestoreGlossaryPlaceholders then
                                         translation = WoWTranslate_RestoreGlossaryPlaceholders(translation, glossaryPlaceholders, glossaryDirectText)
                                     end
                                     DebugLog("Translation:", string.sub(translation, 1, 50))
-                                    translationErrWarnShown = false
+                                    chatState.translationErrWarnShown = false
                                     WoWTranslate_CacheSave(cacheKey, translation, false, capturedArg1)
                                     local reconstructed = ReconstructMessage(segments, translation)
                                     -- replaceMode: original was suppressed; clear all frames' safety net entries.
-                                    local rpKeys = pendingReplaceByRaw[capturedArg1]
+                                    local rpKeys = chatState.pendingReplaceByRaw[capturedArg1]
                                     if rpKeys then
                                         for i = 1, table.getn(rpKeys) do
-                                            pendingMessages[rpKeys[i]] = nil
+                                            chatState.pendingMessages[rpKeys[i]] = nil
                                         end
-                                        pendingReplaceByRaw[capturedArg1] = nil
+                                        chatState.pendingReplaceByRaw[capturedArg1] = nil
                                     elseif replacePendingKey then
-                                        pendingMessages[replacePendingKey] = nil
+                                        chatState.pendingMessages[replacePendingKey] = nil
                                     end
                                     -- Post to every frame that displayed the original message.
-                                    local targets = frameTranslationTargets[capturedArg1]
-                                    frameTranslationTargets[capturedArg1] = nil
+                                    local targets = chatState.frameTranslationTargets[capturedArg1]
+                                    chatState.frameTranslationTargets[capturedArg1] = nil
                                     if not targets and not wimWhisperUser then
                                         return
                                     end
@@ -3918,16 +3840,16 @@ local function HookChatFrames(force)
                                     end)
                                 else
                                     DebugLog("Translation error:", tostring(err))
-                                    frameTranslationTargets[capturedArg1] = nil
+                                    chatState.frameTranslationTargets[capturedArg1] = nil
                                     -- replaceMode: translation failed — flush original in all suppressed frames.
                                     local flushedPrimary = false
-                                    local rpKeys = pendingReplaceByRaw[capturedArg1]
+                                    local rpKeys = chatState.pendingReplaceByRaw[capturedArg1]
                                     if rpKeys then
-                                        pendingReplaceByRaw[capturedArg1] = nil
+                                        chatState.pendingReplaceByRaw[capturedArg1] = nil
                                         for i = 1, table.getn(rpKeys) do
                                             local k = rpKeys[i]
-                                            local rp = pendingMessages[k]
-                                            pendingMessages[k] = nil
+                                            local rp = chatState.pendingMessages[k]
+                                            chatState.pendingMessages[k] = nil
                                             if rp then
                                                 if k == replacePendingKey then flushedPrimary = true end
                                                 rp.originalAddMessage(rp.frame, rp.originalText,
@@ -3936,44 +3858,44 @@ local function HookChatFrames(force)
                                         end
                                     end
                                     if not flushedPrimary and replacePendingKey then
-                                        local rp = pendingMessages[replacePendingKey] or replacePendingData
-                                        pendingMessages[replacePendingKey] = nil
+                                        local rp = chatState.pendingMessages[replacePendingKey] or replacePendingData
+                                        chatState.pendingMessages[replacePendingKey] = nil
                                         if rp then
                                             rp.originalAddMessage(rp.frame, rp.originalText,
                                                 rp.r, rp.g, rp.b, rp.id, rp.holdTime)
                                         end
                                     end
-                                    if not translationErrWarnShown then
-                                        translationErrWarnShown = true
+                                    if not chatState.translationErrWarnShown then
+                                        chatState.translationErrWarnShown = true
                                         capturedThis:AddMessage("|cFFFFFF00[WoWTranslate] Translation failing (" .. tostring(err) .. ") - try /wt reset|r")
                                     end
                                 end
                             end, detectedLang, chatPriority, "Chat", ctx.targetLang)
 
                             if apiQueued then
-                                pendingRawByTranslated[textToTranslate] = capturedArg1
+                                chatState.pendingRawByTranslated[textToTranslate] = capturedArg1
                                 if not callbackHandled and replacePendingData then
                                     replacePendingData.timestamp = GetTime()
-                                    pendingMessages[replacePendingKey] = replacePendingData
-                                    if not pendingReplaceByRaw[capturedArg1] then
-                                        pendingReplaceByRaw[capturedArg1] = {}
+                                    chatState.pendingMessages[replacePendingKey] = replacePendingData
+                                    if not chatState.pendingReplaceByRaw[capturedArg1] then
+                                        chatState.pendingReplaceByRaw[capturedArg1] = {}
                                     end
-                                    table.insert(pendingReplaceByRaw[capturedArg1], replacePendingKey)
+                                    table.insert(chatState.pendingReplaceByRaw[capturedArg1], replacePendingKey)
                                 end
-                            elseif apiReason == "dedup" and pendingRawByTranslated[textToTranslate] == capturedArg1 then
+                            elseif apiReason == "dedup" and chatState.pendingRawByTranslated[textToTranslate] == capturedArg1 then
                                 -- Same raw message in a secondary chat frame: track its suppressed original
                                 -- so it is cleared on success and flushed on error/timeout.
                                 if replacePendingData then
                                     replacePendingData.timestamp = GetTime()
-                                    pendingMessages[replacePendingKey] = replacePendingData
-                                    if not pendingReplaceByRaw[capturedArg1] then
-                                        pendingReplaceByRaw[capturedArg1] = {}
+                                    chatState.pendingMessages[replacePendingKey] = replacePendingData
+                                    if not chatState.pendingReplaceByRaw[capturedArg1] then
+                                        chatState.pendingReplaceByRaw[capturedArg1] = {}
                                     end
-                                    table.insert(pendingReplaceByRaw[capturedArg1], replacePendingKey)
+                                    table.insert(chatState.pendingReplaceByRaw[capturedArg1], replacePendingKey)
                                 end
                             else
                                 -- Request was dropped (queue full, rate limited, or placeholder dedup collision)
-                                frameTranslationTargets[capturedArg1] = nil
+                                chatState.frameTranslationTargets[capturedArg1] = nil
                                 if not callbackHandled and replacePendingData then
                                     replacePendingData.originalAddMessage(replacePendingData.frame,
                                         replacePendingData.originalText,
@@ -3981,7 +3903,11 @@ local function HookChatFrames(force)
                                         replacePendingData.id, replacePendingData.holdTime)
                                 end
                             end
-                        end)  -- end pcall
+                    end
+
+                    local wrapperFunc = function()
+                        chatState.hookCallCount = chatState.hookCallCount + 1
+                        local _ok, _err = pcall(RunChatFrameOnEvent, this, event, arg1, arg2, arg4, origScript)
                         if not _ok then DebugLog("OnEvent hook error:", tostring(_err)) end
                     end
                     frame.WoWTranslate_Wrapper = wrapperFunc
@@ -3997,11 +3923,11 @@ end
 
 local function CleanupPendingMessages()
     local now = GetTime()
-    for msgId, pending in pairs(pendingMessages) do
+    for msgId, pending in pairs(chatState.pendingMessages) do
         if (now - (pending.timestamp or now)) > 30 then
             DebugLog("Message timed out:", msgId)
             pending.originalAddMessage(pending.frame, pending.originalText, pending.r, pending.g, pending.b, pending.id, pending.holdTime)
-            pendingMessages[msgId] = nil
+            chatState.pendingMessages[msgId] = nil
         end
     end
 end
@@ -4651,7 +4577,7 @@ SlashCmdList["WOWTRANSLATE"] = function(msg)
         local pendingCount = WoWTranslate_API.GetPendingCount()
 
         local queuedCount = 0
-        for _ in pairs(pendingMessages) do
+        for _ in pairs(chatState.pendingMessages) do
             queuedCount = queuedCount + 1
         end
 
@@ -5042,8 +4968,8 @@ SlashCmdList["WOWTRANSLATE"] = function(msg)
         local cleared = WoWTranslate_API.GetPendingCount()
         WoWTranslate_API.ClearPending()
         WoWTranslate_API.ResetBackoff()
-        dllWarnShown = false
-        translationErrWarnShown = false
+        chatState.dllWarnShown = false
+        chatState.translationErrWarnShown = false
         HookChatFrames(true)  -- force re-install all chat frame hooks
         local ok = WoWTranslate_API.CheckDLL()
         if ok then
@@ -5073,8 +4999,8 @@ SlashCmdList["WOWTRANSLATE"] = function(msg)
         else
             DEFAULT_CHAT_FRAME:AddMessage("|cFF00FF00[WT hooktest] All " .. hookedCount .. "/" .. totalFrames .. " frames hooked via SetScript(OnEvent)|r")
         end
-        DEFAULT_CHAT_FRAME:AddMessage("[WT hooktest] Hook call count: " .. tostring(hookCallCount))
-        if hookCallCount == 0 then
+        DEFAULT_CHAT_FRAME:AddMessage("[WT hooktest] Hook call count: " .. tostring(chatState.hookCallCount))
+        if chatState.hookCallCount == 0 then
             DEFAULT_CHAT_FRAME:AddMessage("|cFFFF8800[WT hooktest] Count=0: hook installed but no events fired yet (or all events filtered)|r")
         else
             DEFAULT_CHAT_FRAME:AddMessage("|cFF00FF00[WT hooktest] Hook is firing correctly|r")
@@ -5275,6 +5201,7 @@ end
 -- ============================================================================
 -- EVENT FRAME
 -- ============================================================================
+do
 local eventFrame = CreateFrame("Frame")
 eventFrame:RegisterEvent("ADDON_LOADED")
 eventFrame:RegisterEvent("PLAYER_LOGIN")
@@ -5338,83 +5265,7 @@ hookWatchdogFrame:SetScript("OnUpdate", function()
         end
     end
 end)
-
--- ============================================================================
--- ITEM CACHE POLLING
--- ============================================================================
--- Process messages waiting for item cache data
-
-local function ProcessItemCacheMessage(queued)
-    local text = queued.text
-    local detectedLang = DetectSourceLanguage(text) or "zh"
-
-    -- Split header from body (same approach as the main hook)
-    local headerText, msgBody = SplitHeaderAndMessage(text)
-
-    -- Segment only the message body
-    local segments = SplitIntoSegments(msgBody)
-
-    DebugLog("Processing cached item message, segments:", table.getn(segments))
-
-    if not HasTranslatableContent(segments) then
-        -- Body has no translatable content; show with localized hyperlinks
-        local result = headerText
-        for _, seg in ipairs(segments) do
-            result = result .. seg.content
-        end
-        queued.originalAddMessage(queued.frame, result, queued.r, queued.g, queued.b, queued.id, queued.holdTime)
-        return
-    end
-
-    local textToTranslate = BuildTranslatableText(segments)
-
-    local cached, found = WoWTranslate_CacheGet(msgBody)
-    if found then
-        DebugLog("Cache hit for item message")
-        local finalText = headerText .. ReconstructMessage(segments, cached)
-        queued.originalAddMessage(queued.frame, finalText, queued.r, queued.g, queued.b, queued.id, queued.holdTime)
-        return
-    end
-
-    if WoWTranslate_API and WoWTranslate_API.IsAvailable() then
-        DebugLog("Requesting translation for item message")
-        messageCounter = messageCounter + 1
-        local msgId = tostring(messageCounter)
-        pendingMessages[msgId] = {
-            frame = queued.frame,
-            originalAddMessage = queued.originalAddMessage,
-            originalText = text,
-            headerText = headerText,
-            msgBody = msgBody,
-            segments = segments,
-            r = queued.r, g = queued.g, b = queued.b,
-            id = queued.id, holdTime = queued.holdTime,
-            timestamp = GetTime()
-        }
-        WoWTranslate_API.Translate(textToTranslate, function(translation, err)
-            local pending = pendingMessages[msgId]
-            if pending then
-                pendingMessages[msgId] = nil
-                if translation and translation ~= "" then
-                    DebugLog("API returned for item msg:", string.sub(translation, 1, 50))
-                    local finalText = pending.headerText .. ReconstructMessage(pending.segments, translation)
-                    WoWTranslate_CacheSave(pending.msgBody, translation)
-                    pcall(pending.originalAddMessage, pending.frame, finalText, pending.r, pending.g, pending.b, pending.id, pending.holdTime)
-                else
-                    DebugLog("API error for item msg:", tostring(err))
-                    pcall(pending.originalAddMessage, pending.frame, pending.originalText, pending.r, pending.g, pending.b, pending.id, pending.holdTime)
-                end
-            end
-        end, detectedLang)
-    else
-        local result = headerText
-        for _, seg in ipairs(segments) do result = result .. seg.content end
-        queued.originalAddMessage(queued.frame, result, queued.r, queued.g, queued.b, queued.id, queued.holdTime)
-    end
 end
-
--- itemCacheFrame OnUpdate removed: itemCacheQueue is no longer populated (replaced by
--- WoWTranslate_ItemNames + WoWTranslate_ItemData), avoiding an idle 50ms OnUpdate loop.
 
 -- ============================================================================
 -- PUBLIC FACADE TABLE: WoWTranslate_Hub (v3.4)
